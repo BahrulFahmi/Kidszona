@@ -1,5 +1,6 @@
 "use client";
 
+import { LEGAL } from "./legal";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, getSupabase, supabaseConfigured } from "./supabase/client";
 import { EXTRA_ACTIVITIES, EXTRA_CATEGORIES, EXTRA_SUBCATEGORIES, SAMPLE_ACTIVITIES, SAMPLE_CATEGORIES, SAMPLE_SUBCATEGORIES, SAMPLE_THEMES } from "./sample-data";
 import {
@@ -28,6 +29,8 @@ export interface Repo {
   signInWithPassword(email: string, password: string): Promise<void>;
   signUp(email: string, password: string, name: string): Promise<{ needsConfirm: boolean }>;
   signOut(): Promise<void>;
+  /** Hapus akun sendiri beserta data di server (hak hapus data UU PDP) */
+  deleteAccount(): Promise<void>;
   updateMyName(name: string): Promise<void>;
 
   listCategories(includeInactive?: boolean): Promise<CategoryRow[]>;
@@ -163,7 +166,8 @@ const supabaseRepo: Repo = {
     const { data, error } = await getSupabase().auth.signUp({
       email,
       password,
-      options: { data: { full_name: name }, emailRedirectTo: `${window.location.origin}/auth/callback?next=/dunia` },
+      // Catatan persetujuan orang tua (versi dokumen + waktu) tersimpan di metadata akun
+      options: { data: { full_name: name, consent_version: LEGAL.version, consent_at: new Date().toISOString() }, emailRedirectTo: `${window.location.origin}/auth/callback?next=/dunia` },
     });
     if (error) throw new Error(error.message);
     return { needsConfirm: !data.session };
@@ -171,6 +175,14 @@ const supabaseRepo: Repo = {
 
   async signOut() {
     await getSupabase().auth.signOut();
+  },
+
+  async deleteAccount() {
+    const db = getSupabase();
+    const { error } = await db.rpc("delete_my_account");
+    if (error) throw new Error(error.code === "P0001" ? error.message : friendly(error));
+    // Sesi sudah tidak berlaku; bersihkan token di perangkat
+    await db.auth.signOut({ scope: "local" }).catch(() => undefined);
   },
 
   async updateMyName(name) {
@@ -396,6 +408,17 @@ const demoRepo: Repo = {
   },
   async signOut() {
     demoMutate((db) => (db.session = null));
+    demoListeners.forEach((l) => l());
+  },
+  async deleteAccount() {
+    demoMutate((db) => {
+      const me = demoMe(db);
+      if (!me) throw new Error("Harus masuk terlebih dahulu.");
+      if (me.role === "admin" && db.users.filter((u) => u.role === "admin").length <= 1)
+        throw new Error("Admin terakhir tidak dapat menghapus akunnya. Tetapkan admin lain terlebih dahulu.");
+      db.users = db.users.filter((u) => u.id !== me.id);
+      db.session = null;
+    });
     demoListeners.forEach((l) => l());
   },
   async updateMyName(name) {

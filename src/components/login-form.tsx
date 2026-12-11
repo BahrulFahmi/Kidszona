@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FlaskConical, Lock, Mail, User } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -26,6 +27,7 @@ export function LoginForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -54,6 +56,7 @@ export function LoginForm() {
       if (mode === "masuk") {
         await repo.signInWithPassword(email, password);
       } else {
+        if (!consent) throw new Error("Centang persetujuan orang tua terlebih dahulu.");
         if (password.length < 8) throw new Error("Kata sandi minimal 8 karakter.");
         const { needsConfirm } = await repo.signUp(email, password, name);
         if (needsConfirm) setInfo("Cek email Anda untuk mengonfirmasi akun, lalu masuk.");
@@ -67,6 +70,10 @@ export function LoginForm() {
 
   const google = async () => {
     setError(null);
+    if (mode === "daftar" && !consent) {
+      setError("Centang persetujuan orang tua terlebih dahulu.");
+      return;
+    }
     try {
       await repo.signInWithGoogle(next);
     } catch (err) {
@@ -138,9 +145,30 @@ export function LoginForm() {
                 />
               </div>
             </Field>
+            {mode === "daftar" && (
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-mist/50 p-3 text-sm leading-snug">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[#FF8A3D]"
+                />
+                <span>
+                  Saya orang tua/wali berusia 18 tahun ke atas, dan menyetujui{" "}
+                  <Link href="/syarat" target="_blank" className="font-bold text-tangerine hover:underline">
+                    Syarat Layanan
+                  </Link>{" "}
+                  serta{" "}
+                  <Link href="/privasi" target="_blank" className="font-bold text-tangerine hover:underline">
+                    Kebijakan Privasi
+                  </Link>
+                  , termasuk pemrosesan data akun saya untuk penggunaan anak saya.
+                </span>
+              </label>
+            )}
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-600">{error}</p>}
             {info && <p className="rounded-lg bg-mint/10 px-3 py-2 text-sm font-semibold text-mint">{info}</p>}
-            <Button type="submit" size="lg" disabled={busy}>
+            <Button type="submit" size="lg" disabled={busy || (mode === "daftar" && !consent)}>
               {busy ? "Memproses…" : mode === "masuk" ? "Masuk" : "Buat akun"}
             </Button>
           </form>
@@ -157,7 +185,17 @@ export function LoginForm() {
               </div>
             </div>
           )}
-          <p className="mt-6 text-xs text-muted">Dengan melanjutkan, Anda menyetujui syarat layanan dan kebijakan privasi. Akun dibuat untuk orang tua; anak bermain di bawah akun Anda.</p>
+          <p className="mt-6 text-xs text-muted">
+            Akun dibuat untuk orang tua; anak bermain di bawah akun Anda. Baca{" "}
+            <Link href="/syarat" className="font-bold underline hover:text-navy">
+              Syarat Layanan
+            </Link>{" "}
+            dan{" "}
+            <Link href="/privasi" className="font-bold underline hover:text-navy">
+              Kebijakan Privasi
+            </Link>
+            .
+          </p>
         </div>
       </section>
     </main>

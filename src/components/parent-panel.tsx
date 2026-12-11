@@ -9,6 +9,7 @@ import { repo } from "@/lib/repo";
 import { useSettings, type Settings } from "@/lib/settings";
 import { isPremiumProfile, type AgeGroup } from "@/lib/types";
 import { Avatar } from "./app-shell";
+import { AccountPrivacy } from "./delete-account";
 import { ParentalGate } from "./parental-gate";
 import { Badge, Button, Field, Panel, inputCls } from "./ui";
 
@@ -185,6 +186,8 @@ function ParentDashboard() {
           {!premium && <p className="mt-3 text-xs text-muted">Pembayaran online segera tersedia. Sementara itu, aktivasi Premium dilakukan oleh admin.</p>}
         </Panel>
       </section>
+
+      <AccountPrivacy />
 
       <p className="pb-4 text-center text-xs text-muted">Kami tidak menampilkan iklan dan tidak meminta data pribadi anak. Karya anak tersimpan di perangkat ini.</p>
     </div>

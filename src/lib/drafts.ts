@@ -61,6 +61,12 @@ export function deleteDraft(userId: string, activityId: string) {
   return tx("readwrite", (s) => s.delete(draftKey(userId, activityId)));
 }
 
+/** Hapus semua karya/draf milik pengguna di perangkat ini */
+export async function deleteAllDrafts(userId: string) {
+  const keys = await tx<IDBValidKey[]>("readonly", (s) => s.index("userId").getAllKeys(userId));
+  for (const k of keys) await tx("readwrite", (s) => s.delete(k));
+}
+
 export async function listDrafts(userId: string): Promise<Draft[]> {
   const all = await tx<Draft[]>("readonly", (s) => s.index("userId").getAll(userId));
   return all.sort((a, b) => b.updatedAt - a.updatedAt);

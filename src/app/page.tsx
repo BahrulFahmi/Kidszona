@@ -1,4 +1,6 @@
 import { Brush, Check, PenLine, Palette, ShieldCheck, Sparkles, Timer } from "lucide-react";
+import Link from "next/link";
+import { DeletedNotice } from "@/components/deleted-notice";
 import { HeaderCta } from "@/components/header-cta";
 import { ButtonLink, Logo } from "@/components/ui";
 import { PLANS } from "@/lib/plans";
@@ -26,6 +28,7 @@ export default function Landing() {
         </div>
       </header>
 
+      <DeletedNotice />
       <main className="flex-1 overflow-x-clip">
         <section className="relative mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 md:grid-cols-2 md:py-24">
           <span className="absolute -left-20 top-10 -z-10 h-72 w-72 rounded-full bg-tangerine/20 blur-3xl" aria-hidden />
@@ -104,7 +107,16 @@ export default function Landing() {
         </section>
       </main>
 
-      <footer className="border-t border-line/70 bg-white/50 py-6 text-center text-sm text-muted">© 2026 Dunia Main & Kreasi · Tanpa iklan · Ramah anak</footer>
+      <footer className="border-t border-line/70 bg-white/50 py-6 text-center text-sm text-muted">
+        © 2026 Dunia Main & Kreasi · Tanpa iklan · Ramah anak ·{" "}
+        <Link href="/privasi" className="font-bold hover:text-navy hover:underline">
+          Kebijakan Privasi
+        </Link>{" "}
+        ·{" "}
+        <Link href="/syarat" className="font-bold hover:text-navy hover:underline">
+          Syarat Layanan
+        </Link>
+      </footer>
     </div>
   );
 }
