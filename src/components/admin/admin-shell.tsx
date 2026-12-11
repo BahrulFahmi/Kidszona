@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ArrowLeft, CalendarDays, FileImage, FolderTree, LayoutDashboard, LogOut, ShieldAlert, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { supabaseConfigured } from "@/lib/supabase/client";
 import { useConfirm } from "@/lib/confirm";
 import { repo } from "@/lib/repo";
 import { Avatar } from "../app-shell";
@@ -108,7 +109,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             Mode demo — perubahan disimpan di browser ini. Hubungkan Supabase untuk data nyata.
           </div>
         )}
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">
+          {!supabaseConfigured && (
+            <p className="mb-4 rounded-xl border-2 border-amber-400 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900">
+              Mode demo: data hanya tersimpan di browser ini, tidak ke Supabase.
+            </p>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );
