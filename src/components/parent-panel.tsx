@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Crown, LogOut, Shield, Star, Timer, Trophy } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { GuardedLink, useConfirm } from "@/lib/confirm";
@@ -28,6 +28,19 @@ const LIMITS: { value: Settings["screenLimit"]; label: string }[] = [
 
 export function ParentPanel() {
   const [unlocked, setUnlocked] = useState(false);
+
+  // Kunci lagi setiap kali panel ditinggalkan: pindah halaman (Next menyimpan
+  // halaman lama secara tersembunyi, efek dibersihkan saat itu) atau pindah tab/aplikasi.
+  useEffect(() => {
+    if (!unlocked) return;
+    const onHide = () => document.visibilityState === "hidden" && setUnlocked(false);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      setUnlocked(false);
+    };
+  }, [unlocked]);
+
   if (!unlocked) {
     return (
       <div className="p-6 pt-16">
