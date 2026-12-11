@@ -7,5 +7,5 @@ export const LEGAL = {
   /** Email kontak resmi untuk pertanyaan privasi. Kosong = baris kontak email tidak ditampilkan. */
   contactEmail: "",
   /** Nomor WhatsApp bantuan, format internasional tanpa + (mis. 6281234567890). Kosong = tombol WA disembunyikan. */
-  whatsapp: "",
+  whatsapp: "6285820218107",
 };

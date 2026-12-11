@@ -46,6 +46,14 @@ export function Contact() {
       </a>
       . Kami berupaya menanggapi paling lambat 3 x 24 jam hari kerja.
     </p>
+  ) : LEGAL.whatsapp ? (
+    <p>
+      Pertanyaan, permintaan, atau keluhan terkait data pribadi dapat disampaikan melalui WhatsApp{" "}
+      <a href={`https://wa.me/${LEGAL.whatsapp}`} target="_blank" rel="noopener noreferrer" className="font-bold text-tangerine hover:underline">
+        +{LEGAL.whatsapp}
+      </a>
+      . Kami berupaya menanggapi paling lambat 3 x 24 jam hari kerja.
+    </p>
   ) : (
     <p>Pertanyaan, permintaan, atau keluhan terkait data pribadi dapat disampaikan kepada pengelola layanan melalui kontak resmi yang tercantum di aplikasi.</p>
   );
