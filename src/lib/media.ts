@@ -118,3 +118,117 @@ export function downscale(src: HTMLCanvasElement, maxSide: number) {
   g.drawImage(src, 0, 0, c.width, c.height);
   return c;
 }
+
+/**
+ * Buat PDF A4 satu halaman berisi gambar kanvas (JPEG), tanpa pustaka tambahan.
+ * Gambar dipusatkan dan diperbesar sebesar mungkin dengan margin 10 mm.
+ */
+export async function canvasToPdf(canvas: HTMLCanvasElement): Promise<Blob> {
+  const jpeg = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), "image/jpeg", 0.92));
+  const img = new Uint8Array(await jpeg.arrayBuffer());
+  const landscape = canvas.width > canvas.height;
+  const [pw, ph] = landscape ? [841.89, 595.28] : [595.28, 841.89];
+  const m = 28.35; // 10 mm
+  const s = Math.min((pw - 2 * m) / canvas.width, (ph - 2 * m) / canvas.height);
+  const w = canvas.width * s;
+  const h = canvas.height * s;
+  const x = (pw - w) / 2;
+  const y = (ph - h) / 2;
+  const content = `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
+
+  const enc = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  const offsets: number[] = [];
+  let length = 0;
+  const push = (p: Uint8Array | string) => {
+    const b = typeof p === "string" ? enc.encode(p) : p;
+    parts.push(b);
+    length += b.length;
+  };
+  const obj = (n: number, body: string | (Uint8Array | string)[]) => {
+    offsets[n] = length;
+    push(`${n} 0 obj\n`);
+    (Array.isArray(body) ? body : [body]).forEach(push);
+    push("\nendobj\n");
+  };
+
+  push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  obj(4, [
+    `<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`,
+    img,
+    "\nendstream",
+  ]);
+  obj(5, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  const xref = length;
+  push(`xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`);
+  push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts as BlobPart[], { type: "application/pdf" });
+}
+
+/**
+ * Slide dari PDF: setiap halaman jadi satu gambar.
+ * Halaman dirender saat dibutuhkan (halaman aktif + tetangganya) supaya PDF besar tetap ringan.
+ */
+export function usePdfSlides(url: string | null | undefined, current: number, maxSide = 1800) {
+  const [state, setState] = useState<{ src: string; count: number; pages: Record<number, string>; error: boolean }>({ src: "", count: 0, pages: {}, error: false });
+  const [doc, setDoc] = useState<{ src: string; get: (i: number) => Promise<string>; close: () => void } | null>(null);
+
+  // Buka dokumen sekali
+  useEffect(() => {
+    if (!url) return;
+    let alive = true;
+    let close = () => {};
+    (async () => {
+      const pdfjs = await import("pdfjs-dist");
+      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+      const data = url.startsWith("data:") ? dataUrlToBytes(url) : undefined;
+      const task = pdfjs.getDocument(data ? { data } : { url });
+      close = () => void task.destroy();
+      const pdf = await task.promise;
+      if (!alive) return close();
+      const get = async (i: number) => {
+        const page = await pdf.getPage(i + 1);
+        const base = page.getViewport({ scale: 1 });
+        const scale = Math.min(3, maxSide / Math.max(base.width, base.height));
+        const viewport = page.getViewport({ scale });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        const g = canvas.getContext("2d")!;
+        g.fillStyle = "#FFFFFF";
+        g.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvas, canvasContext: g, viewport }).promise;
+        return canvas.toDataURL("image/jpeg", 0.9);
+      };
+      setDoc({ src: url, get, close });
+      setState({ src: url, count: pdf.numPages, pages: {}, error: false });
+    })().catch(() => alive && setState({ src: url, count: 0, pages: {}, error: true }));
+    return () => {
+      alive = false;
+      close();
+    };
+  }, [url, maxSide]);
+
+  // Render halaman aktif & tetangga
+  useEffect(() => {
+    if (!doc || doc.src !== state.src || !state.count) return;
+    let alive = true;
+    const want = [current, current + 1, current - 1].filter((i) => i >= 0 && i < state.count && !state.pages[i]);
+    (async () => {
+      for (const i of want) {
+        const img = await doc.get(i).catch(() => null);
+        if (!alive) return;
+        if (img) setState((s) => (s.src === doc.src ? { ...s, pages: { ...s.pages, [i]: img } } : s));
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [doc, current, state.count, state.src, state.pages]);
+
+  const ready = !!url && state.src === url;
+  return { count: ready ? state.count : 0, pages: ready ? state.pages : {}, error: ready && state.error, loading: !ready };
+}

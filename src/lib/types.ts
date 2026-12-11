@@ -52,6 +52,8 @@ export interface ColoringConfig {
   /** Gambar garis: SVG/PNG/JPG atau PDF (latar putih otomatis dibuat transparan) */
   svg_url: string;
   default_palette?: string[];
+  /** Gambar contoh yang sudah berwarna (PDF halaman pertama / gambar) */
+  reference_url?: string;
 }
 export interface WritingConfig {
   /** Karakter/kata yang ditebalkan, mis. ["A","B","C"] */
@@ -81,6 +83,8 @@ export interface StoryPage {
 }
 export interface StoryConfig {
   pages: StoryPage[];
+  /** Cerita dari PDF: setiap halaman PDF menjadi satu slide */
+  pdf_url?: string;
   /** Pesan moral di halaman akhir */
   moral?: string;
 }

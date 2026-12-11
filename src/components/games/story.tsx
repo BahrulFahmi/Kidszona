@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Pause, Play, Volume2 } from "lucide-react";
+import { usePdfSlides } from "@/lib/media";
 import { narrate, play, stopSpeaking } from "@/lib/sound";
 import { useSettings } from "@/lib/settings";
 import type { StoryConfig } from "@/lib/types";
@@ -13,6 +14,124 @@ const isUrl = (s: string) => /^(https?:|\/|data:|blob:)/.test(s);
 
 /** Buku cerita bergambar: dibacakan, kata yang dibaca disorot, halaman dibalik dengan tombol besar */
 export function StoryBook({ title, config }: { title: string; config: StoryConfig }) {
+  if (config.pdf_url) return <PdfStory title={title} url={config.pdf_url} moral={config.moral} />;
+  return <TextStory title={title} config={config} />;
+}
+
+/** Cerita dari PDF: tiap halaman jadi slide dengan panah lanjut & kembali */
+function PdfStory({ title, url, moral }: { title: string; url: string; moral?: string }) {
+  const [page, setPage] = useState(0);
+  const [dir, setDir] = useState(1);
+  const [done, setDone] = useState(false);
+  const { count, pages, error, loading } = usePdfSlides(url, page);
+  const touch = useRef<number | null>(null);
+
+  const go = useCallback(
+    (to: number) => {
+      if (!count) return;
+      if (to >= count) {
+        play("clap");
+        setDone(true);
+        return;
+      }
+      if (to < 0) return;
+      play("flip");
+      setDir(to > page ? 1 : -1);
+      setPage(to);
+    },
+    [count, page],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") go(page + 1);
+      if (e.key === "ArrowLeft") go(page - 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [go, page]);
+
+  const src = pages[page];
+
+  return (
+    <div className="flex h-[calc(100dvh-84px)] flex-col">
+      <div className="flex items-center gap-2 px-4 pt-2">
+        <h1 className="mr-auto truncate font-display text-xl font-semibold">{title}</h1>
+        {count > 0 && (
+          <span className="rounded-full border-2 border-navy bg-white px-3 py-0.5 font-display text-base font-semibold">
+            {page + 1} / {count}
+          </span>
+        )}
+      </div>
+
+      <div
+        className="relative flex min-h-0 flex-1 items-center justify-center px-16 py-3 sm:px-24"
+        onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+        onTouchEnd={(e) => {
+          if (touch.current === null) return;
+          const dx = e.changedTouches[0].clientX - touch.current;
+          touch.current = null;
+          if (Math.abs(dx) > 50) go(page + (dx < 0 ? 1 : -1));
+        }}
+      >
+        {error ? (
+          <p className="chunk-soft rounded-2xl p-6 font-display text-lg text-muted">Cerita gagal dimuat.</p>
+        ) : loading || !src ? (
+          <div className="chunk grid aspect-[4/3] h-[60%] max-h-full place-items-center rounded-[24px]">
+            <span className="h-10 w-10 animate-spin rounded-full border-4 border-line border-t-tangerine" aria-label="Memuat" />
+          </div>
+        ) : (
+          <AnimatePresence mode="wait" custom={dir}>
+            <motion.img
+              key={page}
+              src={src}
+              alt={`Halaman ${page + 1}`}
+              draggable={false}
+              initial={{ opacity: 0, x: dir * 80 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: dir * -80 }}
+              transition={{ type: "spring", stiffness: 260, damping: 28 }}
+              className="no-select max-h-full max-w-full rounded-[22px] border-[3px] border-navy bg-white object-contain shadow-[0_6px_0_#d6dfeb]"
+            />
+          </AnimatePresence>
+        )}
+
+        {count > 0 && (
+          <>
+            {page > 0 && <NavArrow side="left" onClick={() => go(page - 1)} label="Halaman sebelumnya" />}
+            <NavArrow side="right" onClick={() => go(page + 1)} label={page === count - 1 ? "Selesai" : "Halaman berikutnya"} />
+          </>
+        )}
+      </div>
+
+      {count > 1 && (
+        <div className="flex flex-wrap items-center justify-center gap-1.5 px-4 pb-4" aria-label={`Halaman ${page + 1} dari ${count}`}>
+          {Array.from({ length: count }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => go(i)}
+              aria-label={`Ke halaman ${i + 1}`}
+              className={`h-3.5 cursor-pointer rounded-full border-2 border-navy transition-all ${i === page ? "w-9 bg-tangerine" : i < page ? "w-3.5 bg-tangerine/50" : "w-3.5 bg-white"}`}
+            />
+          ))}
+        </div>
+      )}
+
+      <Celebration
+        open={done}
+        stars={2}
+        message={moral ? `Pesan cerita: ${moral}` : "Ceritanya selesai! Hebat!"}
+        onAgain={() => {
+          setDone(false);
+          setPage(0);
+        }}
+      />
+    </div>
+  );
+}
+
+function TextStory({ title, config }: { title: string; config: StoryConfig }) {
   const pages = config.pages.filter((p) => p.text.trim() || p.image);
   const { muted } = useSettings();
   const [page, setPage] = useState(-1); // -1 = sampul
@@ -218,8 +337,8 @@ function NavArrow({ side, onClick, label }: { side: "left" | "right"; onClick: (
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`absolute top-1/2 grid h-16 w-16 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-white shadow-[0_10px_24px_-8px_rgba(255,138,61,.8)] transition hover:scale-110 active:scale-95 ${
-        side === "left" ? "left-1 bg-navy/70 sm:left-3" : "right-1 bg-gradient-to-b from-[#FF9D57] to-tangerine sm:right-3"
+      className={`btn3d absolute top-1/2 z-10 grid h-16 w-16 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-white sm:h-[72px] sm:w-[72px] ${
+        side === "left" ? "left-1 bg-navy/80 sm:left-3" : "btn-orange right-1 sm:right-3"
       }`}
     >
       <Icon size={36} strokeWidth={3} />

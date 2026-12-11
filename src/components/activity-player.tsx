@@ -66,6 +66,7 @@ export function ActivityPlayer() {
           lineArtUrl={cfg.svg_url}
           palette={cfg.default_palette}
           pdfUrl={activity.printable_pdf_url}
+          referenceUrl={cfg.reference_url}
         />
       );
     }

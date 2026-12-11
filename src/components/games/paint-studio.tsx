@@ -8,6 +8,7 @@ import {
   Download,
   Eraser,
   FileDown,
+  FileText,
   Hand,
   Highlighter,
   Loader2,
@@ -24,12 +25,13 @@ import {
   Sticker,
   Trash2,
   Undo2,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useLeaveGuard } from "@/lib/confirm";
 import { deleteDraft, getDraft, saveDraft } from "@/lib/drafts";
-import { downscale, rasterize } from "@/lib/media";
+import { canvasToPdf, downscale, rasterize, useImageUrl } from "@/lib/media";
 import { idleScribble, moveScribble, play, speak, startScribble, stopScribble } from "@/lib/sound";
 import { Celebration } from "../celebration";
 
@@ -91,6 +93,7 @@ export function PaintStudio({
   lineArtUrl,
   palette,
   pdfUrl,
+  referenceUrl,
 }: {
   activityId: string;
   title: string;
@@ -98,9 +101,13 @@ export function PaintStudio({
   lineArtUrl?: string;
   palette?: string[];
   pdfUrl?: string | null;
+  /** Gambar contoh berwarna (PDF/gambar) sebagai panduan anak */
+  referenceUrl?: string;
 }) {
   const { profile } = useAuth();
   const userId = profile?.id ?? "anon";
+  const reference = useImageUrl(referenceUrl, 1600);
+  const [showRef, setShowRef] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -651,20 +658,60 @@ export function PaintStudio({
   /* ───── Ekspor ───── */
   const download = () => {
     const a = document.createElement("a");
-    a.href = composite().toDataURL("image/png");
-    a.download = `${title.replace(/\s+/g, "-").toLowerCase()}.png`;
+    a.href = finalCanvas().toDataURL("image/png");
+    a.download = `${fileName}.png`;
     a.click();
     play("sparkle");
   };
 
+  /** Gambar hasil anak di atas latar putih (warna + garis) */
+  const finalCanvas = () => {
+    const c = composite();
+    const out = document.createElement("canvas");
+    out.width = c.width;
+    out.height = c.height;
+    const g = out.getContext("2d")!;
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, out.width, out.height);
+    g.drawImage(c, 0, 0);
+    return out;
+  };
+
+  const fileName = title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "karya";
+
+  /** Cetak karya anak lewat iframe tersembunyi (tidak diblokir seperti jendela pop-up) */
   const print = () => {
-    const url = composite().toDataURL("image/png");
-    const w = window.open("", "_blank", "width=900,height=700");
-    if (!w) return;
-    w.document.write(
-      `<title>${title}</title><style>@page{size:A4;margin:10mm}body{margin:0;display:grid;place-items:center;height:100vh}img{max-width:100%;max-height:100vh}</style><img src="${url}" onload="setTimeout(()=>{print();close()},200)">`,
+    const url = finalCanvas().toDataURL("image/png");
+    const landscape = size.w > size.h;
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument!;
+    doc.open();
+    doc.write(
+      `<!doctype html><title>${title.replace(/</g, "")}</title><style>@page{size:A4 ${landscape ? "landscape" : "portrait"};margin:10mm}html,body{margin:0;height:100%}body{display:flex;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}img{max-width:100%;max-height:100%;object-fit:contain}</style><img src="${url}">`,
     );
-    w.document.close();
+    doc.close();
+    const img = doc.querySelector("img")!;
+    const go = () => {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+      setTimeout(() => frame.remove(), 60_000);
+    };
+    if (img.complete) setTimeout(go, 100);
+    else img.onload = () => setTimeout(go, 100);
+    play("sparkle");
+  };
+
+  /** Unduh karya anak sebagai PDF berwarna */
+  const downloadPdf = async () => {
+    const blob = await canvasToPdf(finalCanvas());
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${fileName}.pdf`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    play("sparkle");
   };
 
   const finish = async () => {
@@ -678,6 +725,10 @@ export function PaintStudio({
   const cursor = panning ? (gesturing ? "grabbing" : "grab") : tool === "bucket" ? "cell" : tool === "sticker" ? "copy" : "crosshair";
 
   const SHORT: Partial<Record<Tool, string>> = { brush: "Kuas", bucket: "Ember", eraser: "Hapus" };
+  const openReference = () => {
+    play("pop");
+    setShowRef(true);
+  };
 
   return (
     <div className="flex h-[calc(100dvh-84px)] flex-col">
@@ -687,6 +738,17 @@ export function PaintStudio({
           <h1 className="truncate font-display text-xl font-semibold leading-tight">{title}</h1>
           <SaveStatus state={saveState} dirty={dirty} />
         </div>
+        {reference.url && (
+          <button
+            type="button"
+            onClick={openReference}
+            className="btn3d btn-sun inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl py-1 pl-1 pr-3 text-[15px] lg:hidden"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={reference.url} alt="" className="h-8 w-8 rounded-lg bg-white object-cover" />
+            Contoh
+          </button>
+        )}
         <IconBtn
           label="Bersihkan kanvas"
           icon={Trash2}
@@ -697,8 +759,9 @@ export function PaintStudio({
             markDirty();
           }}
         />
-        <IconBtn label="Unduh gambar" icon={Download} onClick={download} />
-        {pdfUrl && <IconBtn label="Lembar cetak (PDF)" icon={FileDown} onClick={() => window.open(pdfUrl, "_blank", "noopener")} />}
+        <IconBtn label="Unduh gambar (PNG)" icon={Download} onClick={download} />
+        <IconBtn label="Unduh karyaku (PDF berwarna)" icon={FileDown} onClick={() => void downloadPdf()} />
+        {pdfUrl && <IconBtn label="Lembar kosong untuk dicetak (PDF)" icon={FileText} onClick={() => window.open(pdfUrl, "_blank", "noopener")} />}
         <button type="button" onClick={() => void finish()} className="btn3d inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-2xl bg-mint px-4 text-[17px] text-white">
           <Check size={19} strokeWidth={3} /> Selesai
         </button>
@@ -789,6 +852,30 @@ export function PaintStudio({
         {/* Stiker & ukuran (layar lebar) */}
         <aside className="chunk hidden w-48 shrink-0 flex-col gap-4 rounded-[22px] p-3 lg:flex">
           <SizePicker brush={brush} setBrush={setBrush} preview={tool === "eraser" ? "#fff" : color} scale={tool === "pencil" ? 0.35 : 1} />
+          {referenceUrl && (
+            <div>
+              <p className="mb-2 font-display text-base font-semibold">Contoh warna</p>
+              <button
+                type="button"
+                onClick={openReference}
+                disabled={!reference.url}
+                title="Lihat contoh lebih besar"
+                className="group relative block w-full cursor-zoom-in overflow-hidden rounded-2xl border-[2.5px] border-navy bg-white shadow-[0_3px_0_var(--color-navy)] transition hover:-translate-y-0.5"
+              >
+                {reference.url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={reference.url} alt="Contoh gambar berwarna" className="aspect-square w-full object-contain p-1" draggable={false} />
+                ) : (
+                  <span className="grid aspect-square place-items-center text-muted">
+                    <Loader2 className="animate-spin" />
+                  </span>
+                )}
+                <span className="absolute bottom-1.5 right-1.5 grid h-8 w-8 place-items-center rounded-full border-2 border-navy bg-buttercup text-navy">
+                  <Maximize2 size={15} strokeWidth={2.6} />
+                </span>
+              </button>
+            </div>
+          )}
           {tool === "sticker" ? (
             <StickerPicker sticker={sticker} setSticker={setSticker} />
           ) : (
@@ -843,6 +930,8 @@ export function PaintStudio({
         </button>
       </div>
 
+      {showRef && reference.url && <ReferencePopup url={reference.url} title={title} onClose={() => setShowRef(false)} />}
+
       <Celebration open={done} message={mode === "coloring" ? "Warnanya cantik!" : "Karyamu keren!"} onAgain={() => setDone(false)} />
     </div>
   );
@@ -888,6 +977,45 @@ function ToolTile({ label, title, icon: Icon, active, onClick, disabled }: { lab
       <Icon size={24} strokeWidth={2.2} />
       {label}
     </button>
+  );
+}
+
+/** Pop-up gambar contoh berwarna: besar, mudah ditutup, bisa diperbesar */
+function ReferencePopup({ url, title, onClose }: { url: string; title: string; onClose: () => void }) {
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-center bg-navy/50 p-3 backdrop-blur-[2px]" onClick={onClose} role="dialog" aria-modal aria-label="Contoh gambar berwarna">
+      <div className="chunk flex max-h-full w-full max-w-3xl animate-[pop_.18s_ease-out] flex-col rounded-[28px] p-3 sm:p-4" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-2 flex items-center gap-2">
+          <span className="text-2xl" aria-hidden>
+            🖼️
+          </span>
+          <p className="mr-auto font-display text-xl font-semibold">Contoh warna: {title}</p>
+          <button type="button" onClick={onClose} aria-label="Tutup" className="btn3d btn-white grid h-11 w-11 cursor-pointer place-items-center rounded-2xl">
+            <X size={22} strokeWidth={3} />
+          </button>
+        </div>
+        <div className={`min-h-0 flex-1 rounded-2xl bg-[#FFF8EC] ${big ? "overflow-auto" : "overflow-hidden"}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={url}
+            alt="Contoh gambar berwarna"
+            onClick={() => setBig((b) => !b)}
+            className={big ? "max-w-none cursor-zoom-out" : "mx-auto max-h-[70dvh] w-full cursor-zoom-in object-contain"}
+            style={big ? { width: "200%" } : undefined}
+            draggable={false}
+          />
+        </div>
+        <button type="button" onClick={onClose} className="btn3d btn-teal mt-3 h-12 cursor-pointer rounded-2xl text-lg">
+          Ayo lanjut mewarnai! 🖍️
+        </button>
+      </div>
+    </div>
   );
 }
 
