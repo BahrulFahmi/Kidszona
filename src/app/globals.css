@@ -198,3 +198,9 @@ input[type="range"].slider {
     background: #fff;
   }
 }
+
+@keyframes marquee {
+  to {
+    transform: translateX(-100%);
+  }
+}

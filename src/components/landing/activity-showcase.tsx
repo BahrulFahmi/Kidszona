@@ -1,0 +1,171 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+
+const ITEMS = [
+  {
+    emoji: "🎨",
+    art: "🐘🖌️",
+    title: "Mewarnai",
+    color: "#2EC4B6",
+    text: "Gambar bertema dengan krayon, spidol, kuas, ember cat, dan contoh warna yang bisa diperbesar.",
+    skills: ["Motorik halus", "Mengenal warna", "Fokus"],
+  },
+  {
+    emoji: "🖍️",
+    art: "🌈☁️",
+    title: "Menggambar",
+    color: "#FF5D8F",
+    text: "Kanvas bebas dengan stiker dan zoom. Karya tersimpan otomatis dan bisa dicetak berwarna.",
+    skills: ["Kreativitas", "Ekspresi diri", "Koordinasi mata–tangan"],
+  },
+  {
+    emoji: "✏️",
+    art: "🅰️🅱️",
+    title: "Menulis",
+    color: "#8338EC",
+    text: "Menebalkan huruf, angka, dan kata dengan panduan arah goresan.",
+    skills: ["Pra-menulis", "Huruf & angka", "Arah goresan"],
+  },
+  {
+    emoji: "📚",
+    art: "🐰🥕",
+    title: "Cerita Anak",
+    color: "#FF8A3D",
+    text: "Buku cerita bergambar yang dibacakan, halaman demi halaman, dengan pesan moral di akhir.",
+    skills: ["Kosakata", "Menyimak", "Nilai kebaikan"],
+  },
+  {
+    emoji: "🐾",
+    art: "🐮🍎",
+    title: "Mengenal",
+    color: "#4CC9F0",
+    text: "Kartu hewan, buah, sayur, dan kendaraan dengan suara, lalu kuis tebak gambar.",
+    skills: ["Kosakata", "Pengetahuan sekitar", "Daya ingat"],
+  },
+  {
+    emoji: "🧩",
+    art: "🧩🦕",
+    title: "Puzzle",
+    color: "#52B788",
+    text: "Susun gambar 4, 9, atau 16 potong sesuai kemampuan anak.",
+    skills: ["Pemecahan masalah", "Logika ruang", "Kesabaran"],
+  },
+  {
+    emoji: "🃏",
+    art: "🐱🐱",
+    title: "Game Memori",
+    color: "#FFB703",
+    text: "Cari pasangan kartu yang sama sambil mendengar nama bendanya.",
+    skills: ["Daya ingat", "Konsentrasi", "Pengenalan pola"],
+  },
+];
+
+/** Pilihan aktivitas + pratinjau beranimasi; berganti otomatis sampai pengunjung memilih */
+export function ActivityShowcase() {
+  const [i, setI] = useState(0);
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (!auto) return;
+    const t = setInterval(() => setI((n) => (n + 1) % ITEMS.length), 3800);
+    return () => clearInterval(t);
+  }, [auto]);
+  const it = ITEMS[i];
+
+  return (
+    <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div role="tablist" aria-label="Jenis aktivitas" className="flex flex-wrap gap-2 lg:flex-col">
+        {ITEMS.map((x, k) => {
+          const on = k === i;
+          return (
+            <button
+              key={x.title}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => {
+                setI(k);
+                setAuto(false);
+              }}
+              className={`group relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border-[2.5px] px-3 py-2 text-left transition lg:px-4 lg:py-3 ${
+                on ? "border-navy bg-white shadow-[0_4px_0_var(--color-navy)]" : "border-transparent bg-white/60 hover:bg-white"
+              }`}
+            >
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-2xl" style={{ background: `color-mix(in srgb, ${x.color} 20%, white)` }}>
+                {x.emoji}
+              </span>
+              <span className="font-display text-lg font-semibold">{x.title}</span>
+              {on && auto && (
+                <motion.span
+                  key={`bar-${i}`}
+                  className="absolute bottom-0 left-0 h-1 rounded-full"
+                  style={{ background: x.color }}
+                  initial={{ width: "0%" }}
+                  animate={{ width: "100%" }}
+                  transition={{ duration: 3.8, ease: "linear" }}
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="relative min-h-[360px]">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={it.title}
+            role="tabpanel"
+            className="chunk relative overflow-hidden rounded-[32px]"
+            initial={{ opacity: 0, y: 24, rotate: -1.5 }}
+            animate={{ opacity: 1, y: 0, rotate: 0 }}
+            exit={{ opacity: 0, y: -16, rotate: 1.5 }}
+            transition={{ type: "spring", stiffness: 220, damping: 24 }}
+          >
+            <div className="relative grid h-52 place-items-center overflow-hidden sm:h-60" style={{ background: `radial-gradient(circle at 50% 45%, color-mix(in srgb, ${it.color} 18%, white), color-mix(in srgb, ${it.color} 42%, white))` }}>
+              {[0, 1, 2].map((r) => (
+                <motion.span
+                  key={r}
+                  aria-hidden
+                  className="absolute rounded-full border-[3px] border-white/70"
+                  initial={{ width: 60, height: 60, opacity: 0.8 }}
+                  animate={{ width: 360, height: 360, opacity: 0 }}
+                  transition={{ duration: 3, repeat: Infinity, delay: r, ease: "easeOut" }}
+                />
+              ))}
+              <motion.span
+                aria-hidden
+                className="relative whitespace-nowrap text-[88px] leading-none drop-shadow-[0_14px_14px_rgba(0,0,0,.15)] sm:text-[104px]"
+                initial={{ scale: 0.5, rotate: -10 }}
+                animate={{ scale: [1, 1.06, 1], rotate: [0, -3, 3, 0] }}
+                transition={{ scale: { duration: 2.4, repeat: Infinity }, rotate: { duration: 3, repeat: Infinity } }}
+              >
+                {it.art}
+              </motion.span>
+            </div>
+            <div className="p-6">
+              <h3 className="font-display text-2xl font-semibold" style={{ color: it.color }}>
+                {it.title}
+              </h3>
+              <p className="mt-1 text-muted">{it.text}</p>
+              <p className="mt-4 text-xs font-extrabold uppercase tracking-wider text-muted">Yang dilatih</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {it.skills.map((s, k) => (
+                  <motion.span
+                    key={s}
+                    className="rounded-full border-2 border-navy bg-white px-3 py-1 text-sm font-bold"
+                    initial={{ opacity: 0, scale: 0.6 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.15 + k * 0.1, type: "spring", stiffness: 400, damping: 18 }}
+                  >
+                    {s}
+                  </motion.span>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
