@@ -21,7 +21,7 @@ function shuffle<T>(arr: T[]): T[] {
 function Pic({ item, className = "" }: { item: FlashItem; className?: string }) {
   if (item.image_url) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={item.image_url} alt="" className={`object-contain ${className}`} draggable={false} />;
+    return <img src={item.image_url} alt="" className={className.includes("object-") ? className : `object-contain ${className}`} draggable={false} />;
   }
   return (
     <span className={`leading-none ${className}`} aria-hidden>
@@ -120,11 +120,19 @@ function Learn({ items, onQuiz }: { items: FlashItem[]; onQuiz: () => void }) {
             animate={{ opacity: 1, x: 0, rotate: 0 }}
             exit={{ opacity: 0, x: dir * -90, rotate: dir * -6 }}
             transition={{ type: "spring", stiffness: 260, damping: 24 }}
-            className="flex aspect-[4/5] w-[min(78vw,340px)] cursor-pointer flex-col items-center justify-between overflow-hidden rounded-[36px] bg-white shadow-[0_24px_50px_-24px_rgba(29,53,87,.5)] ring-4 ring-white"
+            className={`flex w-[min(78vw,340px)] cursor-pointer flex-col items-center justify-between overflow-hidden rounded-[36px] bg-white shadow-[0_24px_50px_-24px_rgba(29,53,87,.5)] ring-4 ring-white ${
+              item.image_url ? "max-w-[max(220px,calc(100dvh-400px))]" : "aspect-[4/5]"
+            }`}
           >
-            <div className="grid w-full flex-1 place-items-center" style={{ background: `radial-gradient(circle at 50% 40%, color-mix(in srgb, ${color} 22%, white), color-mix(in srgb, ${color} 45%, white))` }}>
-              <Pic item={item} className="max-h-[62%] max-w-[70%] text-[120px] drop-shadow-[0_12px_14px_rgba(0,0,0,.15)] sm:text-[140px]" />
-            </div>
+            {item.image_url ? (
+              // Gambar 1:1 dari admin: penuh selebar kartu, tanpa latar tambahan
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={item.image_url} alt="" draggable={false} className="aspect-square w-full bg-white object-cover" />
+            ) : (
+              <div className="grid w-full flex-1 place-items-center" style={{ background: `radial-gradient(circle at 50% 40%, color-mix(in srgb, ${color} 22%, white), color-mix(in srgb, ${color} 45%, white))` }}>
+                <Pic item={item} className="max-h-[62%] max-w-[70%] text-[120px] drop-shadow-[0_12px_14px_rgba(0,0,0,.15)] sm:text-[140px]" />
+              </div>
+            )}
             <div className="w-full px-5 py-4 text-center">
               <p className="font-display text-4xl font-semibold" style={{ color }}>
                 {item.name}
@@ -248,11 +256,11 @@ function Quiz({ items }: { items: FlashItem[] }) {
               transition={{ duration: 0.45 }}
               disabled={isWrong}
               aria-label={o.name}
-              className={`grid aspect-square cursor-pointer place-items-center rounded-[28px] bg-white shadow-[0_14px_30px_-18px_rgba(29,53,87,.55)] ring-4 transition hover:-translate-y-1 ${
+              className={`grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-[28px] bg-white shadow-[0_14px_30px_-18px_rgba(29,53,87,.55)] ring-4 transition hover:-translate-y-1 ${
                 isRight ? "ring-mint" : isWrong ? "opacity-40 ring-red-300" : "ring-white"
               }`}
             >
-              <Pic item={o} className="max-h-[70%] max-w-[75%] text-[min(18vw,96px)]" />
+              <Pic item={o} className={o.image_url ? "h-full w-full object-cover" : "max-h-[70%] max-w-[75%] text-[min(18vw,96px)]"} />
             </motion.button>
           );
         })}
