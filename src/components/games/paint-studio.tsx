@@ -32,27 +32,74 @@ import { useAuth } from "@/lib/auth";
 import { useLeaveGuard } from "@/lib/confirm";
 import { deleteDraft, getDraft, saveDraft } from "@/lib/drafts";
 import { canvasToPdf, downscale, rasterize, useImageUrl } from "@/lib/media";
-import { idleScribble, moveScribble, play, speak, startScribble, stopScribble } from "@/lib/sound";
+import {
+  idleScribble,
+  moveScribble,
+  play,
+  speak,
+  startScribble,
+  stopScribble,
+} from "@/lib/sound";
 import { Celebration } from "../celebration";
 
-type Tool = "pencil" | "marker" | "crayon" | "brush" | "bucket" | "eraser" | "sticker" | "hand";
+type Tool =
+  | "pencil"
+  | "marker"
+  | "crayon"
+  | "brush"
+  | "bucket"
+  | "eraser"
+  | "sticker"
+  | "hand";
 
 const TOOLS: { id: Tool; label: string; icon: LucideIcon; hint: string }[] = [
   { id: "pencil", label: "Pensil", icon: Pencil, hint: "Garis tipis & rapi" },
   { id: "marker", label: "Spidol", icon: Pen, hint: "Warna pekat" },
   { id: "crayon", label: "Krayon", icon: Highlighter, hint: "Tekstur krayon" },
-  { id: "brush", label: "Kuas cat air", icon: Brush, hint: "Lembut & transparan" },
-  { id: "bucket", label: "Ember cat", icon: PaintBucket, hint: "Isi satu bidang" },
+  {
+    id: "brush",
+    label: "Kuas cat air",
+    icon: Brush,
+    hint: "Lembut & transparan",
+  },
+  {
+    id: "bucket",
+    label: "Ember cat",
+    icon: PaintBucket,
+    hint: "Isi satu bidang",
+  },
   { id: "eraser", label: "Penghapus", icon: Eraser, hint: "Hapus warna" },
   { id: "sticker", label: "Stiker", icon: Sticker, hint: "Tempel stiker" },
-  { id: "hand", label: "Geser", icon: Hand, hint: "Geser kanvas saat diperbesar" },
+  {
+    id: "hand",
+    label: "Geser",
+    icon: Hand,
+    hint: "Geser kanvas saat diperbesar",
+  },
 ];
 
 export const STUDIO_PALETTE = [
-  "#1D3557", "#5C6B7A", "#FFFFFF", "#8D5524", "#C68642", "#F1C27D",
-  "#E63946", "#FF5D8F", "#FFB4C8", "#FF8A3D", "#FFB347", "#FFD166",
-  "#52B788", "#2D6A4F", "#A7E07A", "#2EC4B6", "#4CC9F0", "#3A86FF",
-  "#8338EC", "#C77DFF", "#000000",
+  "#1D3557",
+  "#5C6B7A",
+  "#FFFFFF",
+  "#8D5524",
+  "#C68642",
+  "#F1C27D",
+  "#E63946",
+  "#FF5D8F",
+  "#FFB4C8",
+  "#FF8A3D",
+  "#FFB347",
+  "#FFD166",
+  "#52B788",
+  "#2D6A4F",
+  "#A7E07A",
+  "#2EC4B6",
+  "#4CC9F0",
+  "#3A86FF",
+  "#8338EC",
+  "#C77DFF",
+  "#000000",
 ];
 
 const STICKERS = [
@@ -115,9 +162,13 @@ export function PaintStudio({
   const lineRef = useRef<HTMLCanvasElement>(null);
   const wallMask = useRef<Uint8Array | null>(null);
   const [size, setSize] = useState({ w: LONG_SIDE, h: 1000 });
-  const [status, setStatus] = useState<"loading" | "ready" | "error">(lineArtUrl ? "loading" : "ready");
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(
+    lineArtUrl ? "loading" : "ready",
+  );
 
-  const [tool, setTool] = useState<Tool>(mode === "coloring" ? "crayon" : "pencil");
+  const [tool, setTool] = useState<Tool>(
+    mode === "coloring" ? "crayon" : "pencil",
+  );
   const [color, setColor] = useState("#FF8A3D");
   const [brush, setBrush] = useState(18);
   const [sticker, setSticker] = useState(STICKERS[0]);
@@ -126,13 +177,18 @@ export function PaintStudio({
   const undoStack = useRef<ImageData[]>([]);
   const redoStack = useRef<ImageData[]>([]);
   const [hist, setHist] = useState({ undo: 0, redo: 0 });
-  const syncHist = () => setHist({ undo: undoStack.current.length, redo: redoStack.current.length });
+  const syncHist = () =>
+    setHist({ undo: undoStack.current.length, redo: redoStack.current.length });
   const last = useRef<Pt | null>(null);
 
-  const colors = palette?.length ? Array.from(new Set([...palette, ...STUDIO_PALETTE])) : STUDIO_PALETTE;
-  const tools = mode === "coloring" ? TOOLS.filter((t) => t.id !== "sticker") : TOOLS;
+  const colors = palette?.length
+    ? Array.from(new Set([...palette, ...STUDIO_PALETTE]))
+    : STUDIO_PALETTE;
+  const tools =
+    mode === "coloring" ? TOOLS.filter((t) => t.id !== "sticker") : TOOLS;
 
-  const pctx = () => paintRef.current?.getContext("2d", { willReadFrequently: true }) ?? null;
+  const pctx = () =>
+    paintRef.current?.getContext("2d", { willReadFrequently: true }) ?? null;
 
   const fillWhite = useCallback(() => {
     const g = paintRef.current?.getContext("2d", { willReadFrequently: true });
@@ -169,7 +225,8 @@ export function PaintStudio({
   useEffect(() => {
     const lc = lineRef.current;
     const g = lc?.getContext("2d", { willReadFrequently: true });
-    if (!lineSrc || !lc || !g || lc.width !== size.w || lc.height !== size.h) return;
+    if (!lineSrc || !lc || !g || lc.width !== size.w || lc.height !== size.h)
+      return;
     const { w, h } = size;
     g.clearRect(0, 0, w, h);
     g.drawImage(lineSrc, 0, 0, w, h);
@@ -182,7 +239,11 @@ export function PaintStudio({
         const lum = (data[o] + data[o + 1] + data[o + 2]) / 3;
         // Latar putih (JPG/PDF) → transparan agar warna di bawahnya terlihat
         if (lum > 235) data[o + 3] = 0;
-        else if (lum > 200) data[o + 3] = Math.min(data[o + 3], Math.round(((235 - lum) / 35) * 255));
+        else if (lum > 200)
+          data[o + 3] = Math.min(
+            data[o + 3],
+            Math.round(((235 - lum) / 35) * 255),
+          );
         mask[i] = data[o + 3] > 90 && lum < 200 ? 1 : 0;
       }
       g.putImageData(img, 0, 0);
@@ -203,7 +264,9 @@ export function PaintStudio({
   const [dirty, setDirty] = useState(false);
   /** Ada coretan baru di sesi ini (bukan sekadar membuka draf lama) */
   const [worked, setWorked] = useState(false);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
+    "idle",
+  );
   const [restored, setRestored] = useState(false);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const restoredOnce = useRef(false);
@@ -224,7 +287,12 @@ export function PaintStudio({
       if (!canvas) return;
       if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
       setSaveState("saving");
-      const paint = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), "image/png"));
+      const paint = await new Promise<Blob>((res, rej) =>
+        canvas.toBlob(
+          (b) => (b ? res(b) : rej(new Error("toBlob"))),
+          "image/png",
+        ),
+      );
       await saveDraft({
         key: `${userId}:${activityId}`,
         userId,
@@ -253,12 +321,18 @@ export function PaintStudio({
     setWorked(true);
     setSaveState("idle");
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
-    autosaveTimer.current = setTimeout(() => void persistRef.current().catch(() => setSaveState("idle")), AUTOSAVE_MS);
+    autosaveTimer.current = setTimeout(
+      () => void persistRef.current().catch(() => setSaveState("idle")),
+      AUTOSAVE_MS,
+    );
   };
 
-  useEffect(() => () => {
-    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (status !== "ready" || restoredOnce.current) return;
@@ -300,7 +374,10 @@ export function PaintStudio({
     syncHist();
   };
 
-  const restore = (from: React.RefObject<ImageData[]>, to: React.RefObject<ImageData[]>) => {
+  const restore = (
+    from: React.RefObject<ImageData[]>,
+    to: React.RefObject<ImageData[]>,
+  ) => {
     const g = pctx();
     const img = from.current.pop();
     if (!g || !img) return;
@@ -328,7 +405,11 @@ export function PaintStudio({
     if (!vp || !st) return { z: zc, x, y };
     const mx = Math.max(0, (st.offsetWidth * zc - vp.width) / 2) + 60;
     const my = Math.max(0, (st.offsetHeight * zc - vp.height) / 2) + 60;
-    return { z: zc, x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) };
+    return {
+      z: zc,
+      x: Math.max(-mx, Math.min(mx, x)),
+      y: Math.max(-my, Math.min(my, y)),
+    };
   }, []);
 
   /** Perbesar/perkecil dengan titik layar (px,py) tetap di tempat */
@@ -349,7 +430,11 @@ export function PaintStudio({
   const zoomCenter = (factor: number) => {
     const vp = viewportRef.current?.getBoundingClientRect();
     if (!vp) return;
-    zoomAt(vp.left + vp.width / 2, vp.top + vp.height / 2, viewRef.current.z * factor);
+    zoomAt(
+      vp.left + vp.width / 2,
+      vp.top + vp.height / 2,
+      viewRef.current.z * factor,
+    );
   };
 
   // Roda mouse / pinch touchpad
@@ -369,7 +454,8 @@ export function PaintStudio({
   const [spaceHeld, setSpaceHeld] = useState(false);
   const undoRedoRef = useRef<(redo: boolean) => void>(() => undefined);
   useEffect(() => {
-    undoRedoRef.current = (redo) => (redo ? restore(redoStack, undoStack) : restore(undoStack, redoStack));
+    undoRedoRef.current = (redo) =>
+      redo ? restore(redoStack, undoStack) : restore(undoStack, redoStack);
   });
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -396,7 +482,10 @@ export function PaintStudio({
 
   const toCanvas = (clientX: number, clientY: number): Pt => {
     const rect = paintRef.current!.getBoundingClientRect();
-    return { x: ((clientX - rect.left) / rect.width) * size.w, y: ((clientY - rect.top) / rect.height) * size.h };
+    return {
+      x: ((clientX - rect.left) / rect.width) * size.w,
+      y: ((clientY - rect.top) / rect.height) * size.h,
+    };
   };
 
   /* ───── Alat gores ───── */
@@ -450,7 +539,12 @@ export function PaintStudio({
             const ang = Math.random() * Math.PI * 2;
             const r = Math.sqrt(Math.random()) * (w / 2);
             g.globalAlpha = 0.25 + Math.random() * 0.45;
-            g.fillRect(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, 2.4, 2.4);
+            g.fillRect(
+              cx + Math.cos(ang) * r,
+              cy + Math.sin(ang) * r,
+              2.4,
+              2.4,
+            );
           }
         }
         break;
@@ -475,13 +569,19 @@ export function PaintStudio({
     const start = (y0 * w + x0) * 4;
     const [sr, sg, sb] = [d[start], d[start + 1], d[start + 2]];
     const [fr, fg, fb] = hexToRgb(color);
-    if (Math.abs(sr - fr) + Math.abs(sg - fg) + Math.abs(sb - fb) < 6) return false;
+    if (Math.abs(sr - fr) + Math.abs(sg - fg) + Math.abs(sb - fb) < 6)
+      return false;
 
     const TOL = 60;
     const seen = new Uint8Array(w * h);
     const match = (i: number) => {
       const o = i * 4;
-      return Math.abs(d[o] - sr) + Math.abs(d[o + 1] - sg) + Math.abs(d[o + 2] - sb) <= TOL;
+      return (
+        Math.abs(d[o] - sr) +
+          Math.abs(d[o + 1] - sg) +
+          Math.abs(d[o + 2] - sb) <=
+        TOL
+      );
     };
     const paint = (i: number) => {
       const o = i * 4;
@@ -497,7 +597,12 @@ export function PaintStudio({
       const i = stack.pop()!;
       paint(i);
       const x = i % w;
-      const neighbors = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w];
+      const neighbors = [
+        x > 0 ? i - 1 : -1,
+        x < w - 1 ? i + 1 : -1,
+        i - w,
+        i + w,
+      ];
       for (const n of neighbors) {
         if (n < 0 || n >= w * h || seen[n]) continue;
         seen[n] = 1;
@@ -514,7 +619,9 @@ export function PaintStudio({
 
   /* ───── Pointer: gambar, geser, cubit ───── */
   const pointers = useRef(new Map<number, Pt>());
-  const pinch = useRef<{ dist: number; mid: Pt; base: typeof view } | null>(null);
+  const pinch = useRef<{ dist: number; mid: Pt; base: typeof view } | null>(
+    null,
+  );
   const pan = useRef<{ start: Pt; base: typeof view } | null>(null);
   const drawing = useRef(false);
   const [gesturing, setGesturing] = useState(false);
@@ -526,7 +633,10 @@ export function PaintStudio({
 
   const twoFinger = () => {
     const [a, b] = [...pointers.current.values()];
-    return { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+    return {
+      dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+      mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+    };
   };
 
   const lastMove = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -559,9 +669,16 @@ export function PaintStudio({
     }
     if (pointers.current.size > 2) return;
 
-    const wantsPan = tool === "hand" || spaceHeld || e.button === 1 || !insideStage(e.clientX, e.clientY);
+    const wantsPan =
+      tool === "hand" ||
+      spaceHeld ||
+      e.button === 1 ||
+      !insideStage(e.clientX, e.clientY);
     if (wantsPan) {
-      pan.current = { start: { x: e.clientX, y: e.clientY }, base: viewRef.current };
+      pan.current = {
+        start: { x: e.clientX, y: e.clientY },
+        base: viewRef.current,
+      };
       setGesturing(true);
       return;
     }
@@ -613,13 +730,22 @@ export function PaintStudio({
       const cy = vp.top + vp.height / 2;
       const ux = (s.mid.x - cx - s.base.x) / s.base.z;
       const uy = (s.mid.y - cy - s.base.y) / s.base.z;
-      const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, s.base.z * (dist / s.dist)));
+      const z = Math.min(
+        MAX_ZOOM,
+        Math.max(MIN_ZOOM, s.base.z * (dist / s.dist)),
+      );
       setView(clampView(z, mid.x - cx - z * ux, mid.y - cy - z * uy));
       return;
     }
     if (pan.current) {
       const { start, base } = pan.current;
-      setView(clampView(base.z, base.x + e.clientX - start.x, base.y + e.clientY - start.y));
+      setView(
+        clampView(
+          base.z,
+          base.x + e.clientX - start.x,
+          base.y + e.clientY - start.y,
+        ),
+      );
       return;
     }
     if (!drawing.current || !last.current) return;
@@ -677,14 +803,19 @@ export function PaintStudio({
     return out;
   };
 
-  const fileName = title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "karya";
+  const fileName =
+    title
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-|-$/g, "")
+      .toLowerCase() || "karya";
 
   /** Cetak karya anak lewat iframe tersembunyi (tidak diblokir seperti jendela pop-up) */
   const print = () => {
     const url = finalCanvas().toDataURL("image/png");
     const landscape = size.w > size.h;
     const frame = document.createElement("iframe");
-    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+    frame.style.cssText =
+      "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
     document.body.appendChild(frame);
     const doc = frame.contentDocument!;
     doc.open();
@@ -722,9 +853,21 @@ export function PaintStudio({
 
   const ratio = size.w / size.h;
   const panning = tool === "hand" || spaceHeld;
-  const cursor = panning ? (gesturing ? "grabbing" : "grab") : tool === "bucket" ? "cell" : tool === "sticker" ? "copy" : "crosshair";
+  const cursor = panning
+    ? gesturing
+      ? "grabbing"
+      : "grab"
+    : tool === "bucket"
+      ? "cell"
+      : tool === "sticker"
+        ? "copy"
+        : "crosshair";
 
-  const SHORT: Partial<Record<Tool, string>> = { brush: "Kuas", bucket: "Ember", eraser: "Hapus" };
+  const SHORT: Partial<Record<Tool, string>> = {
+    brush: "Kuas",
+    bucket: "Ember",
+    eraser: "Hapus",
+  };
   const openReference = () => {
     play("pop");
     setShowRef(true);
@@ -735,7 +878,9 @@ export function PaintStudio({
       {/* Judul & aksi kecil */}
       <div className="flex flex-wrap items-center gap-2 px-3 pt-2 sm:px-5">
         <div className="mr-auto min-w-0">
-          <h1 className="truncate font-display text-xl font-semibold leading-tight">{title}</h1>
+          <h1 className="truncate font-display text-xl font-semibold leading-tight">
+            {title}
+          </h1>
           <SaveStatus state={saveState} dirty={dirty} />
         </div>
         {reference.url && (
@@ -745,7 +890,11 @@ export function PaintStudio({
             className="btn3d btn-sun inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl py-1 pl-1 pr-3 text-[15px] lg:hidden"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={reference.url} alt="" className="h-8 w-8 rounded-lg bg-white object-cover" />
+            <img
+              src={reference.url}
+              alt=""
+              className="h-8 w-8 rounded-lg bg-white object-cover"
+            />
             Contoh
           </button>
         )}
@@ -759,17 +908,39 @@ export function PaintStudio({
             markDirty();
           }}
         />
-        <IconBtn label="Unduh gambar (PNG)" icon={Download} onClick={download} />
-        <IconBtn label="Unduh karyaku (PDF berwarna)" icon={FileDown} onClick={() => void downloadPdf()} />
-        {pdfUrl && <IconBtn label="Lembar kosong untuk dicetak (PDF)" icon={FileText} onClick={() => window.open(pdfUrl, "_blank", "noopener")} />}
-        <button type="button" onClick={() => void finish()} className="btn3d inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-2xl bg-mint px-4 text-[17px] text-white">
+        <IconBtn
+          label="Unduh gambar (PNG)"
+          icon={Download}
+          onClick={download}
+        />
+        <IconBtn
+          label="Unduh karyaku (PDF berwarna)"
+          icon={FileDown}
+          onClick={() => void downloadPdf()}
+        />
+        {pdfUrl && (
+          <IconBtn
+            label="Lembar kosong untuk dicetak (PDF)"
+            icon={FileText}
+            onClick={() => window.open(pdfUrl, "_blank", "noopener")}
+          />
+        )}
+        <button
+          type="button"
+          onClick={() => void finish()}
+          className="btn3d inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-2xl bg-mint px-4 text-[17px] text-white"
+        >
           <Check size={19} strokeWidth={3} /> Selesai
         </button>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:px-5 lg:flex-row">
         {/* Kotak alat berlabel */}
-        <div className="chunk flex shrink-0 gap-1.5 overflow-x-auto rounded-[22px] p-2 lg:grid lg:w-[156px] lg:auto-rows-min lg:grid-cols-2 lg:content-start lg:overflow-visible" role="toolbar" aria-label="Alat">
+        <div
+          className="chunk flex shrink-0 gap-1.5 overflow-x-auto rounded-[22px] p-2 lg:grid lg:w-[156px] lg:auto-rows-min lg:grid-cols-2 lg:content-start lg:overflow-visible"
+          role="toolbar"
+          aria-label="Alat"
+        >
           {tools.map((t) => (
             <ToolTile
               key={t.id}
@@ -783,78 +954,147 @@ export function PaintStudio({
               }}
             />
           ))}
-          <ToolTile label="Batal" title="Urungkan (Ctrl+Z)" icon={Undo2} onClick={() => restore(undoStack, redoStack)} disabled={!hist.undo} />
-          <ToolTile label="Ulang" title="Ulangi (Ctrl+Y)" icon={Redo2} onClick={() => restore(redoStack, undoStack)} disabled={!hist.redo} />
+          <ToolTile
+            label="Batal"
+            title="Urungkan (Ctrl+Z)"
+            icon={Undo2}
+            onClick={() => restore(undoStack, redoStack)}
+            disabled={!hist.undo}
+          />
+          <ToolTile
+            label="Ulang"
+            title="Ulangi (Ctrl+Y)"
+            icon={Redo2}
+            onClick={() => restore(redoStack, undoStack)}
+            disabled={!hist.redo}
+          />
         </div>
 
-        {/* Kanvas */}
-        <div
-          ref={viewportRef}
-          className="relative flex min-h-0 min-w-0 flex-1 touch-none items-center justify-center overflow-hidden rounded-[22px]"
-          style={{ cursor }}
-          onPointerDown={onDown}
-          onPointerMove={onMove}
-          onPointerUp={onUp}
-          onPointerCancel={onUp}
-          onAuxClick={(e) => e.preventDefault()}
-        >
+        {/* Kanvas + kontrol zoom (HP: tegak di kanan, desktop: melayang di pojok) */}
+        <div className="relative flex min-h-0 min-w-0 flex-1 gap-2">
           <div
-            ref={stageRef}
-            className="no-select relative w-[min(100%,calc((100dvh-410px)*var(--r)))] overflow-hidden rounded-[20px] border-[3px] border-navy bg-white shadow-[0_6px_0_#d6dfeb] lg:w-[min(100%,calc((100dvh-290px)*var(--r)))]"
-            style={{
-              aspectRatio: `${size.w} / ${size.h}`,
-              ["--r" as string]: ratio,
-              transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})`,
-              transition: gesturing ? "none" : "transform 120ms ease-out",
-            }}
+            ref={viewportRef}
+            className="relative flex min-h-0 min-w-0 flex-1 touch-none items-center justify-center overflow-hidden rounded-[22px]"
+            style={{ cursor }}
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+            onAuxClick={(e) => e.preventDefault()}
           >
-            <canvas ref={paintRef} width={size.w} height={size.h} className="absolute inset-0 h-full w-full" aria-label={`Kanvas ${title}`} />
-            {lineArtUrl && <canvas ref={lineRef} width={size.w} height={size.h} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />}
-            {status !== "ready" && (
-              <div className="absolute inset-0 grid place-items-center bg-white/85 text-sm font-bold text-muted">
-                {status === "loading" ? (
-                  <span className="inline-flex items-center gap-2">
-                    <Loader2 size={16} className="animate-spin" /> Menyiapkan gambar…
-                  </span>
-                ) : (
-                  "Gambar gagal dimuat"
-                )}
+            <div
+              ref={stageRef}
+              className="no-select relative w-[min(100%,calc((100dvh-410px)*var(--r)))] overflow-hidden rounded-[20px] border-[3px] border-navy bg-white shadow-[0_6px_0_#d6dfeb] lg:w-[min(100%,calc((100dvh-290px)*var(--r)))]"
+              style={{
+                aspectRatio: `${size.w} / ${size.h}`,
+                ["--r" as string]: ratio,
+                transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})`,
+                transition: gesturing ? "none" : "transform 120ms ease-out",
+              }}
+            >
+              <canvas
+                ref={paintRef}
+                width={size.w}
+                height={size.h}
+                className="absolute inset-0 h-full w-full"
+                aria-label={`Kanvas ${title}`}
+              />
+              {lineArtUrl && (
+                <canvas
+                  ref={lineRef}
+                  width={size.w}
+                  height={size.h}
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  aria-hidden
+                />
+              )}
+              {status !== "ready" && (
+                <div className="absolute inset-0 grid place-items-center bg-white/85 text-sm font-bold text-muted">
+                  {status === "loading" ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 size={16} className="animate-spin" /> Menyiapkan
+                      gambar…
+                    </span>
+                  ) : (
+                    "Gambar gagal dimuat"
+                  )}
+                </div>
+              )}
+            </div>
+
+            {restored && (
+              <div
+                className="absolute left-1/2 top-2 flex -translate-x-1/2 animate-[pop_.2s_ease-out] items-center gap-2 rounded-full border-2 border-navy bg-buttercup py-1 pl-4 pr-1 text-sm font-bold text-navy shadow-[0_3px_0_var(--color-navy)]"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                Melanjutkan karyamu
+                <button
+                  type="button"
+                  onClick={() => void startOver()}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 py-1 hover:bg-mist"
+                >
+                  <RotateCcw size={13} /> Mulai baru
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRestored(false)}
+                  className="cursor-pointer rounded-full px-2 py-1 hover:bg-white/50"
+                  aria-label="Tutup"
+                >
+                  ✕
+                </button>
               </div>
             )}
           </div>
-
           {/* Kontrol zoom */}
-          <div className="chunk absolute bottom-2 right-2 flex items-center gap-0.5 rounded-2xl p-1" onPointerDown={(e) => e.stopPropagation()}>
-            <IconBtn label="Perkecil" icon={Minus} onClick={() => zoomCenter(1 / 1.25)} disabled={view.z <= MIN_ZOOM} />
-            <button type="button" onClick={() => setView({ z: 1, x: 0, y: 0 })} className="h-9 min-w-14 cursor-pointer rounded-lg px-1 text-xs font-extrabold tabular-nums hover:bg-mist" title="Pas layar">
+          <div
+            className="chunk flex shrink-0 flex-col items-center gap-0.5 self-center rounded-2xl p-1 lg:absolute lg:bottom-2 lg:right-2 lg:z-10 lg:flex-row"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <IconBtn
+              label="Perbesar"
+              icon={Plus}
+              onClick={() => zoomCenter(1.25)}
+              disabled={view.z >= MAX_ZOOM}
+            />
+            <button
+              type="button"
+              onClick={() => setView({ z: 1, x: 0, y: 0 })}
+              className="h-9 min-w-10 cursor-pointer rounded-lg px-1 text-[11px] font-extrabold tabular-nums hover:bg-mist lg:order-2 lg:min-w-14 lg:text-xs"
+              title="Pas layar"
+            >
               {Math.round(view.z * 100)}%
             </button>
-            <IconBtn label="Perbesar" icon={Plus} onClick={() => zoomCenter(1.25)} disabled={view.z >= MAX_ZOOM} />
-            <IconBtn label="Pas layar" icon={Maximize2} onClick={() => setView({ z: 1, x: 0, y: 0 })} disabled={view.z === 1} />
+            <IconBtn
+              label="Perkecil"
+              icon={Minus}
+              onClick={() => zoomCenter(1 / 1.25)}
+              disabled={view.z <= MIN_ZOOM}
+              className="lg:order-1"
+            />
+            <IconBtn
+              label="Pas layar"
+              icon={Maximize2}
+              onClick={() => setView({ z: 1, x: 0, y: 0 })}
+              disabled={view.z === 1}
+              className="lg:order-4"
+            />
           </div>
-
-          {restored && (
-            <div
-              className="absolute left-1/2 top-2 flex -translate-x-1/2 animate-[pop_.2s_ease-out] items-center gap-2 rounded-full border-2 border-navy bg-buttercup py-1 pl-4 pr-1 text-sm font-bold text-navy shadow-[0_3px_0_var(--color-navy)]"
-              onPointerDown={(e) => e.stopPropagation()}
-            >
-              Melanjutkan karyamu
-              <button type="button" onClick={() => void startOver()} className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 py-1 hover:bg-mist">
-                <RotateCcw size={13} /> Mulai baru
-              </button>
-              <button type="button" onClick={() => setRestored(false)} className="cursor-pointer rounded-full px-2 py-1 hover:bg-white/50" aria-label="Tutup">
-                ✕
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Stiker & ukuran (layar lebar) */}
         <aside className="chunk hidden w-48 shrink-0 flex-col gap-4 rounded-[22px] p-3 lg:flex">
-          <SizePicker brush={brush} setBrush={setBrush} preview={tool === "eraser" ? "#fff" : color} scale={tool === "pencil" ? 0.35 : 1} />
+          <SizePicker
+            brush={brush}
+            setBrush={setBrush}
+            preview={tool === "eraser" ? "#fff" : color}
+            scale={tool === "pencil" ? 0.35 : 1}
+          />
           {referenceUrl && (
             <div>
-              <p className="mb-2 font-display text-base font-semibold">Contoh warna</p>
+              <p className="mb-2 font-display text-base font-semibold">
+                Contoh warna
+              </p>
               <button
                 type="button"
                 onClick={openReference}
@@ -864,7 +1104,12 @@ export function PaintStudio({
               >
                 {reference.url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={reference.url} alt="Contoh gambar berwarna" className="aspect-square w-full object-contain p-1" draggable={false} />
+                  <img
+                    src={reference.url}
+                    alt="Contoh gambar berwarna"
+                    className="aspect-square w-full object-contain p-1"
+                    draggable={false}
+                  />
                 ) : (
                   <span className="grid aspect-square place-items-center text-muted">
                     <Loader2 className="animate-spin" />
@@ -879,14 +1124,21 @@ export function PaintStudio({
           {tool === "sticker" ? (
             <StickerPicker sticker={sticker} setSticker={setSticker} />
           ) : (
-            <p className="text-sm font-semibold text-navy/70">{tools.find((t) => t.id === tool)?.hint}. Perbesar dengan roda mouse atau cubit dua jari.</p>
+            <p className="text-sm font-semibold text-navy/70">
+              {tools.find((t) => t.id === tool)?.hint}. Perbesar dengan roda
+              mouse atau cubit dua jari.
+            </p>
           )}
         </aside>
       </div>
 
       {/* Palet & tombol besar */}
       <div className="flex shrink-0 items-center gap-3 border-t-[3px] border-navy bg-white px-3 py-2.5 sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-x-auto py-1.5 pl-1 [scrollbar-width:thin]" role="radiogroup" aria-label="Pilih warna">
+        <div
+          className="flex min-w-0 flex-1 items-center gap-2.5 overflow-x-auto py-1.5 pl-1 [scrollbar-width:thin]"
+          role="radiogroup"
+          aria-label="Pilih warna"
+        >
           {colors.map((c) => (
             <button
               key={c}
@@ -902,20 +1154,43 @@ export function PaintStudio({
               style={{ background: c }}
             />
           ))}
-          <label className="relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border-[2.5px] border-dashed border-navy text-navy sm:h-12 sm:w-12" title="Warna lain">
+          <label
+            className="relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border-[2.5px] border-dashed border-navy text-navy sm:h-12 sm:w-12"
+            title="Warna lain"
+          >
             <Plus size={20} strokeWidth={3} />
-            <input type="color" value={color} onChange={(e) => setColor(e.target.value.toUpperCase())} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Warna lain" />
+            <input
+              type="color"
+              value={color}
+              onChange={(e) => setColor(e.target.value.toUpperCase())}
+              className="absolute inset-0 cursor-pointer opacity-0"
+              aria-label="Warna lain"
+            />
           </label>
           {tool === "sticker" && (
             <div className="flex shrink-0 gap-1 lg:hidden">
               {STICKERS.map((st) => (
-                <button key={st.emoji} type="button" aria-label={st.name} onClick={() => setSticker(st)} className={`grid h-11 w-11 cursor-pointer place-items-center rounded-xl text-2xl ${sticker.emoji === st.emoji ? "bg-buttercup" : "hover:bg-mist"}`}>
+                <button
+                  key={st.emoji}
+                  type="button"
+                  aria-label={st.name}
+                  onClick={() => setSticker(st)}
+                  className={`grid h-11 w-11 cursor-pointer place-items-center rounded-xl text-2xl ${sticker.emoji === st.emoji ? "bg-buttercup" : "hover:bg-mist"}`}
+                >
                   {st.emoji}
                 </button>
               ))}
             </div>
           )}
-          <input type="range" min={4} max={64} value={brush} onChange={(e) => setBrush(Number(e.target.value))} className="slider w-28 shrink-0 lg:hidden" aria-label="Ukuran alat" />
+          <input
+            type="range"
+            min={4}
+            max={64}
+            value={brush}
+            onChange={(e) => setBrush(Number(e.target.value))}
+            className="slider w-28 shrink-0 lg:hidden"
+            aria-label="Ukuran alat"
+          />
         </div>
         <button
           type="button"
@@ -923,21 +1198,42 @@ export function PaintStudio({
           disabled={saveState === "saving"}
           className="btn3d btn-teal inline-flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-2xl px-4 text-lg disabled:opacity-60 sm:px-5"
         >
-          <span className="hidden sm:inline">Simpan Karya</span> <Save size={22} />
+          <span className="hidden sm:inline">Simpan Karya</span>{" "}
+          <Save size={22} />
         </button>
-        <button type="button" onClick={print} className="btn3d btn-sun inline-flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-2xl px-4 text-lg sm:px-5">
+        <button
+          type="button"
+          onClick={print}
+          className="btn3d btn-sun inline-flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-2xl px-4 text-lg sm:px-5"
+        >
           <span className="hidden sm:inline">Cetak</span> <Printer size={22} />
         </button>
       </div>
 
-      {showRef && reference.url && <ReferencePopup url={reference.url} title={title} onClose={() => setShowRef(false)} />}
+      {showRef && reference.url && (
+        <ReferencePopup
+          url={reference.url}
+          title={title}
+          onClose={() => setShowRef(false)}
+        />
+      )}
 
-      <Celebration open={done} message={mode === "coloring" ? "Warnanya cantik!" : "Karyamu keren!"} onAgain={() => setDone(false)} />
+      <Celebration
+        open={done}
+        message={mode === "coloring" ? "Warnanya cantik!" : "Karyamu keren!"}
+        onAgain={() => setDone(false)}
+      />
     </div>
   );
 }
 
-function SaveStatus({ state, dirty }: { state: "idle" | "saving" | "saved"; dirty: boolean }) {
+function SaveStatus({
+  state,
+  dirty,
+}: {
+  state: "idle" | "saving" | "saved";
+  dirty: boolean;
+}) {
   if (state === "saving")
     return (
       <p className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
@@ -950,8 +1246,13 @@ function SaveStatus({ state, dirty }: { state: "idle" | "saving" | "saved"; dirt
         <CloudCheck size={12} /> Tersimpan di Karyaku
       </p>
     );
-  if (dirty) return <p className="text-[11px] font-bold text-tangerine-600">Belum disimpan</p>;
-  return <p className="text-[11px] font-bold text-muted">Karya disimpan otomatis</p>;
+  if (dirty)
+    return (
+      <p className="text-[11px] font-bold text-tangerine-600">Belum disimpan</p>
+    );
+  return (
+    <p className="text-[11px] font-bold text-muted">Karya disimpan otomatis</p>
+  );
 }
 
 function line(g: CanvasRenderingContext2D, a: Pt, b: Pt) {
@@ -961,7 +1262,21 @@ function line(g: CanvasRenderingContext2D, a: Pt, b: Pt) {
   g.stroke();
 }
 
-function ToolTile({ label, title, icon: Icon, active, onClick, disabled }: { label: string; title: string; icon: LucideIcon; active?: boolean; onClick: () => void; disabled?: boolean }) {
+function ToolTile({
+  label,
+  title,
+  icon: Icon,
+  active,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  title: string;
+  icon: LucideIcon;
+  active?: boolean;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
@@ -971,7 +1286,9 @@ function ToolTile({ label, title, icon: Icon, active, onClick, disabled }: { lab
       aria-label={label}
       aria-pressed={active}
       className={`flex h-[64px] w-[64px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border-[2.5px] font-display text-[13px] font-semibold transition disabled:cursor-default disabled:opacity-35 ${
-        active ? "border-navy bg-turquoise text-white shadow-[0_3px_0_var(--color-navy)]" : "border-[#c9d5e4] bg-white text-navy hover:border-navy"
+        active
+          ? "border-navy bg-turquoise text-white shadow-[0_3px_0_var(--color-navy)]"
+          : "border-[#c9d5e4] bg-white text-navy hover:border-navy"
       }`}
     >
       <Icon size={24} strokeWidth={2.2} />
@@ -981,7 +1298,15 @@ function ToolTile({ label, title, icon: Icon, active, onClick, disabled }: { lab
 }
 
 /** Pop-up gambar contoh berwarna: besar, mudah ditutup, bisa diperbesar */
-function ReferencePopup({ url, title, onClose }: { url: string; title: string; onClose: () => void }) {
+function ReferencePopup({
+  url,
+  title,
+  onClose,
+}: {
+  url: string;
+  title: string;
+  onClose: () => void;
+}) {
   const [big, setBig] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -989,29 +1314,55 @@ function ReferencePopup({ url, title, onClose }: { url: string; title: string; o
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center bg-navy/50 p-3 backdrop-blur-[2px]" onClick={onClose} role="dialog" aria-modal aria-label="Contoh gambar berwarna">
-      <div className="chunk flex max-h-full w-full max-w-3xl animate-[pop_.18s_ease-out] flex-col rounded-[28px] p-3 sm:p-4" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[60] grid place-items-center bg-navy/50 p-3 backdrop-blur-[2px]"
+      onClick={onClose}
+      role="dialog"
+      aria-modal
+      aria-label="Contoh gambar berwarna"
+    >
+      <div
+        className="chunk flex max-h-full w-full max-w-3xl animate-[pop_.18s_ease-out] flex-col rounded-[28px] p-3 sm:p-4"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="mb-2 flex items-center gap-2">
           <span className="text-2xl" aria-hidden>
             🖼️
           </span>
-          <p className="mr-auto font-display text-xl font-semibold">Contoh warna: {title}</p>
-          <button type="button" onClick={onClose} aria-label="Tutup" className="btn3d btn-white grid h-11 w-11 cursor-pointer place-items-center rounded-2xl">
+          <p className="mr-auto font-display text-xl font-semibold">
+            Contoh warna: {title}
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup"
+            className="btn3d btn-white grid h-11 w-11 cursor-pointer place-items-center rounded-2xl"
+          >
             <X size={22} strokeWidth={3} />
           </button>
         </div>
-        <div className={`min-h-0 flex-1 rounded-2xl bg-[#FFF8EC] ${big ? "overflow-auto" : "overflow-hidden"}`}>
+        <div
+          className={`min-h-0 flex-1 rounded-2xl bg-[#FFF8EC] ${big ? "overflow-auto" : "overflow-hidden"}`}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={url}
             alt="Contoh gambar berwarna"
             onClick={() => setBig((b) => !b)}
-            className={big ? "max-w-none cursor-zoom-out" : "mx-auto max-h-[70dvh] w-full cursor-zoom-in object-contain"}
+            className={
+              big
+                ? "max-w-none cursor-zoom-out"
+                : "mx-auto max-h-[70dvh] w-full cursor-zoom-in object-contain"
+            }
             style={big ? { width: "200%" } : undefined}
             draggable={false}
           />
         </div>
-        <button type="button" onClick={onClose} className="btn3d btn-teal mt-3 h-12 cursor-pointer rounded-2xl text-lg">
+        <button
+          type="button"
+          onClick={onClose}
+          className="btn3d btn-teal mt-3 h-12 cursor-pointer rounded-2xl text-lg"
+        >
           Ayo lanjut mewarnai! 🖍️
         </button>
       </div>
@@ -1019,21 +1370,52 @@ function ReferencePopup({ url, title, onClose }: { url: string; title: string; o
   );
 }
 
-function SizePicker({ brush, setBrush, preview, scale }: { brush: number; setBrush: (n: number) => void; preview: string; scale: number }) {
+function SizePicker({
+  brush,
+  setBrush,
+  preview,
+  scale,
+}: {
+  brush: number;
+  setBrush: (n: number) => void;
+  preview: string;
+  scale: number;
+}) {
   return (
     <div>
       <p className="mb-2 flex justify-between font-display text-base font-semibold">
         Ukuran <span className="text-muted">{brush}</span>
       </p>
-      <input type="range" min={4} max={64} value={brush} onChange={(e) => setBrush(Number(e.target.value))} className="slider w-full" aria-label="Ukuran alat" />
+      <input
+        type="range"
+        min={4}
+        max={64}
+        value={brush}
+        onChange={(e) => setBrush(Number(e.target.value))}
+        className="slider w-full"
+        aria-label="Ukuran alat"
+      />
       <div className="mt-2 grid h-16 place-items-center rounded-2xl bg-[#FFF8EC]">
-        <span className="rounded-full border-2 border-navy/20" style={{ width: Math.min(56, brush * scale), height: Math.min(56, brush * scale), background: preview }} />
+        <span
+          className="rounded-full border-2 border-navy/20"
+          style={{
+            width: Math.min(56, brush * scale),
+            height: Math.min(56, brush * scale),
+            background: preview,
+          }}
+        />
       </div>
     </div>
   );
 }
 
-function StickerPicker({ sticker, setSticker }: { sticker: (typeof STICKERS)[number]; setSticker: (s: (typeof STICKERS)[number]) => void }) {
+function StickerPicker({
+  sticker,
+  setSticker,
+}: {
+  sticker: (typeof STICKERS)[number];
+  setSticker: (s: (typeof STICKERS)[number]) => void;
+}) {
   return (
     <div>
       <p className="mb-2 font-display text-base font-semibold">Stiker</p>
@@ -1054,7 +1436,19 @@ function StickerPicker({ sticker, setSticker }: { sticker: (typeof STICKERS)[num
   );
 }
 
-function IconBtn({ label, icon: Icon, onClick, disabled }: { label: string; icon: LucideIcon; onClick: () => void; disabled?: boolean }) {
+function IconBtn({
+  label,
+  icon: Icon,
+  onClick,
+  disabled,
+  className = "",
+}: {
+  label: string;
+  icon: LucideIcon;
+  onClick: () => void;
+  disabled?: boolean;
+  className?: string;
+}) {
   return (
     <button
       type="button"
@@ -1062,7 +1456,7 @@ function IconBtn({ label, icon: Icon, onClick, disabled }: { label: string; icon
       disabled={disabled}
       title={label}
       aria-label={label}
-      className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-navy transition hover:bg-mist disabled:cursor-default disabled:opacity-35"
+      className={`grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-navy transition hover:bg-mist disabled:cursor-default disabled:opacity-35 ${className}`}
     >
       <Icon size={18} />
     </button>
