@@ -136,15 +136,16 @@ export function Modal({ open, onClose, title, children, width = "max-w-lg" }: {
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy/45 p-4 backdrop-blur-[2px] sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal aria-label={title} className={`w-full ${width} animate-[pop_.18s_ease-out] rounded-3xl bg-white shadow-2xl ring-1 ring-black/5`}>
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/45 p-3 backdrop-blur-[2px] sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      {/* Tinggi dibatasi layar: judul selalu terlihat, isi bergulir di dalam */}
+      <div role="dialog" aria-modal aria-label={title} className={`flex max-h-full w-full ${width} animate-[pop_.18s_ease-out] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-black/5`}>
+        <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3">
           <h2 className="font-display text-lg font-semibold">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Tutup" className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg hover:bg-mist">
             <X size={18} />
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">{children}</div>
       </div>
     </div>
   );

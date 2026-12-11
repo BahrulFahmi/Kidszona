@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Pause, Play, Volume2 } from "lucide-react";
 import { usePdfSlides } from "@/lib/media";
-import { narrate, play, stopSpeaking } from "@/lib/sound";
+import { narrate, play, playClip, stopSpeaking } from "@/lib/sound";
 import { useSettings } from "@/lib/settings";
 import type { StoryConfig } from "@/lib/types";
 import { Celebration } from "../celebration";
@@ -14,12 +14,12 @@ const isUrl = (s: string) => /^(https?:|\/|data:|blob:)/.test(s);
 
 /** Buku cerita bergambar: dibacakan, kata yang dibaca disorot, halaman dibalik dengan tombol besar */
 export function StoryBook({ title, config }: { title: string; config: StoryConfig }) {
-  if (config.pdf_url) return <PdfStory title={title} url={config.pdf_url} moral={config.moral} />;
+  if (config.pdf_url) return <PdfStory title={title} url={config.pdf_url} moral={config.moral} audio={config.page_audio} />;
   return <TextStory title={title} config={config} />;
 }
 
 /** Cerita dari PDF: tiap halaman jadi slide dengan panah lanjut & kembali */
-function PdfStory({ title, url, moral }: { title: string; url: string; moral?: string }) {
+function PdfStory({ title, url, moral, audio = [] }: { title: string; url: string; moral?: string; audio?: string[] }) {
   const [page, setPage] = useState(0);
   const [dir, setDir] = useState(1);
   const [done, setDone] = useState(false);
@@ -53,10 +53,46 @@ function PdfStory({ title, url, moral }: { title: string; url: string; moral?: s
 
   const src = pages[page];
 
+  // Audio halaman: diputar otomatis saat halaman tampil
+  const clip = audio[page];
+  const [playing, setPlaying] = useState(false);
+  const stopClipRef = useRef<() => void>(() => {});
+  const playPage = useCallback(() => {
+    stopClipRef.current();
+    if (!clip) return;
+    setPlaying(true);
+    stopClipRef.current = playClip(clip, () => setPlaying(false));
+  }, [clip]);
+  useEffect(() => {
+    if (done || !src) return;
+    const t = setTimeout(playPage, 300);
+    return () => {
+      clearTimeout(t);
+      stopClipRef.current();
+      setPlaying(false);
+    };
+  }, [playPage, done, src]);
+  useEffect(() => () => stopSpeaking(), []);
+
   return (
     <div className="flex h-[calc(100dvh-84px)] flex-col">
       <div className="flex items-center gap-2 px-4 pt-2">
         <h1 className="mr-auto truncate font-display text-xl font-semibold">{title}</h1>
+        {clip && (
+          <button
+            type="button"
+            onClick={() => {
+              if (playing) {
+                stopClipRef.current();
+                setPlaying(false);
+              } else playPage();
+            }}
+            className="btn3d btn-sun inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-3.5 font-display text-base"
+            aria-label={playing ? "Hentikan suara" : "Dengarkan"}
+          >
+            {playing ? "⏸ Berhenti" : "🔊 Dengarkan"}
+          </button>
+        )}
         {count > 0 && (
           <span className="rounded-full border-2 border-navy bg-white px-3 py-0.5 font-display text-base font-semibold">
             {page + 1} / {count}
@@ -151,6 +187,10 @@ function TextStory({ title, config }: { title: string; config: StoryConfig }) {
       if (!p) return;
       setWord(-1);
       setReading(true);
+      if (p.audio_url) {
+        stopRef.current = playClip(p.audio_url, () => setReading(false));
+        return;
+      }
       stopRef.current = narrate(p.text, {
         onWord: (ci) => setWord(ci),
         onEnd: () => {

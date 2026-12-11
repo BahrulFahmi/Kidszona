@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileText, ImagePlus, Loader2 } from "lucide-react";
+import { FileText, ImagePlus, Loader2, Music, Trash2 } from "lucide-react";
 import { isPdf } from "@/lib/media";
 import { repo } from "@/lib/repo";
 import { Thumb, inputCls } from "../ui";
@@ -60,7 +60,7 @@ export function AssetInput({
   value,
   onChange,
   folder,
-  accept = "image/*",
+  accept = "image/*,application/pdf",
   allowEmoji = false,
 }: {
   value: string;
@@ -100,7 +100,7 @@ export function AssetInput({
           <input
             value={value.startsWith("data:") ? (isPdf(value) ? "(PDF terunggah)" : "(file terunggah)") : value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder={allowEmoji ? "URL gambar atau emoji" : "https://… atau unggah file"}
+            placeholder={allowEmoji ? "URL gambar/PDF atau emoji" : "https://… atau unggah gambar/PDF"}
             className={inputCls}
             readOnly={value.startsWith("data:")}
           />
@@ -131,6 +131,102 @@ export function AssetInput({
         )}
         {err && <p className="text-xs font-bold text-red-600">{err}</p>}
       </div>
+    </div>
+  );
+}
+
+/** Pilihan berjejer (pengganti dropdown): satu ketukan, semua opsi terlihat */
+export function Choice<T extends string | number>({
+  value,
+  onChange,
+  options,
+  disabled = false,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string; icon?: React.ReactNode }[];
+  disabled?: boolean;
+}) {
+  return (
+    <div role="radiogroup" className="flex flex-wrap gap-1.5">
+      {options.map((o) => {
+        const active = o.value === value;
+        return (
+          <button
+            key={String(o.value)}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            disabled={disabled}
+            onClick={() => onChange(o.value)}
+            className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-bold transition disabled:cursor-default disabled:opacity-50 ${
+              active ? "border-navy bg-navy text-white shadow-sm" : "border-line bg-white text-navy hover:border-navy/40 hover:bg-mist"
+            }`}
+          >
+            {o.icon}
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Unggah audio (MP3/M4A/WAV/OGG) dengan pemutar pratinjau */
+export function AudioInput({ value, onChange, folder = "audio" }: { value: string; onChange: (url: string) => void; folder?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const upload = async (file: File) => {
+    setErr(null);
+    if (!file.type.startsWith("audio/")) return setErr("Pilih file audio (MP3, M4A, WAV, atau OGG).");
+    if (file.size > 15_000_000) return setErr("Audio maksimal 15 MB.");
+    setBusy(true);
+    try {
+      onChange(await repo.uploadFile(file, folder));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Unggah gagal");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-1">
+      <div className="flex min-h-10 items-center gap-2 rounded-xl border border-line bg-white p-1 pl-2">
+        <Music size={16} className="shrink-0 text-muted" />
+        {value ? (
+          <audio controls preload="none" src={value} className="h-8 min-w-0 flex-1" />
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-sm text-muted">Belum ada audio</span>
+        )}
+        {value && (
+          <button type="button" onClick={() => onChange("")} aria-label="Hapus audio" title="Hapus audio" className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:bg-mist hover:text-red-600">
+            <Trash2 size={15} />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={busy}
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-mist px-3 text-sm font-bold hover:bg-line disabled:opacity-50"
+        >
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <Music size={15} />} {value ? "Ganti" : "Unggah"}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="audio/*"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void upload(f);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      {err && <p className="text-xs font-bold text-red-600">{err}</p>}
     </div>
   );
 }

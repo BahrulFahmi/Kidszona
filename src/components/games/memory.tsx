@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { RotateCcw } from "lucide-react";
-import { play, speak } from "@/lib/sound";
+import { play, playClip, speak } from "@/lib/sound";
 import type { MemoryConfig, MemoryItem } from "@/lib/types";
 import { Celebration } from "../celebration";
 import { Button } from "../ui";
@@ -52,7 +52,8 @@ export function MemoryGame({ title, config }: { title: string; config: MemoryCon
   const flip = (card: Card) => {
     if (!deck || lock.current || open.includes(card.key) || matched.has(card.pair)) return;
     play("flip");
-    speak(card.item.name);
+    if (card.item.audio_url) playClip(card.item.audio_url);
+    else speak(card.item.name);
     const next = [...open, card.key];
     setOpen(next);
     if (next.length < 2) return;

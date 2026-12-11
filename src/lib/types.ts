@@ -63,6 +63,8 @@ export interface MemoryItem {
   emoji?: string;
   image_url?: string;
   name: string;
+  /** Suara saat kartu dibuka (menggantikan suara bacaan) */
+  audio_url?: string;
 }
 export interface MemoryConfig {
   items: MemoryItem[];
@@ -78,6 +80,8 @@ export interface StoryPage {
   /** Ilustrasi: URL gambar atau emoji (boleh beberapa emoji, mis. "🐰🥕") */
   image: string;
   text: string;
+  /** Rekaman suara halaman ini (menggantikan suara bacaan otomatis) */
+  audio_url?: string;
   /** Warna latar halaman */
   bg?: string;
 }
@@ -85,6 +89,8 @@ export interface StoryConfig {
   pages: StoryPage[];
   /** Cerita dari PDF: setiap halaman PDF menjadi satu slide */
   pdf_url?: string;
+  /** Cerita PDF: audio per halaman (indeks = halaman PDF) */
+  page_audio?: string[];
   /** Pesan moral di halaman akhir */
   moral?: string;
 }
@@ -92,6 +98,8 @@ export interface FlashItem {
   emoji?: string;
   image_url?: string;
   name: string;
+  /** Suara asli, mis. rekaman suara kucing (menggantikan suara bacaan) */
+  audio_url?: string;
   /** Fakta singkat, mis. "Kucing suka tidur siang." */
   fact?: string;
   /** Bunyi/ciri yang dibacakan, mis. "Meong meong!" */

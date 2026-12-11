@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { engineArt } from "@/lib/kid-ui";
 import { canvasToFile, downscale, isPdf, rasterize } from "@/lib/media";
 import { repo } from "@/lib/repo";
 import { PALETTE } from "@/lib/sample-data";
@@ -18,7 +19,7 @@ import {
   type Theme,
 } from "@/lib/types";
 import { Button, Field, Thumb, inputCls } from "../ui";
-import { AssetInput, fromLocalInput, toLocalInput } from "./admin-utils";
+import { AssetInput, AudioInput, Choice, fromLocalInput, toLocalInput } from "./admin-utils";
 
 interface Props {
   initial: Activity | null;
@@ -29,66 +30,69 @@ interface Props {
   onCancel: () => void;
 }
 
-export function ContentEditor({
-  initial,
-  categories,
-  subcategories,
-  themes,
-  onSaved,
-  onCancel,
-}: Props) {
+/** Judul kelompok isian yang bukan satu input (pilihan, audio): tidak memakai <label> agar ketukan tidak salah sasaran */
+function Group({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-bold">{label}</span>
+      {children}
+      {hint && <span className="text-xs text-muted">{hint}</span>}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-4 rounded-2xl border border-line bg-mist/40 p-4">
+      <p className="text-xs font-extrabold uppercase tracking-wider text-muted">{title}</p>
+      {children}
+    </section>
+  );
+}
+
+/** Gambar dari PDF untuk kartu/halaman: dirender sekali jadi JPG agar tampil cepat di semua perangkat */
+async function pdfToImage(url: string | undefined, folder: string) {
+  if (!url || !isPdf(url)) return url;
+  const c = downscale(await rasterize(url, 1400), 1200);
+  return repo.uploadFile(await canvasToFile(c, "gambar.jpg", "image/jpeg", 0.88), folder);
+}
+
+const clean = <T extends object>(o: T) =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v !== undefined)) as T;
+
+export function ContentEditor({ initial, categories, subcategories, themes, onSaved, onCancel }: Props) {
   const cfg = (initial?.config ?? {}) as Record<string, unknown>;
   const [title, setTitle] = useState(initial?.title ?? "");
-  const [category, setCategory] = useState(
-    initial?.category ?? categories[0]?.slug ?? "",
-  );
+  const [category, setCategory] = useState(initial?.category ?? categories[0]?.slug ?? "");
   const [subId, setSubId] = useState(initial?.subcategory_id ?? "");
   const [themeSlug, setThemeSlug] = useState(initial?.theme_slug ?? "");
   const [age, setAge] = useState<AgeGroup>(initial?.age_group ?? "all");
   const [premium, setPremium] = useState(initial?.is_premium ?? false);
-  const [publishAt, setPublishAt] = useState(() =>
-    toLocalInput(initial?.publish_at ?? new Date().toISOString()),
-  );
+  const [publishAt, setPublishAt] = useState(() => toLocalInput(initial?.publish_at ?? new Date().toISOString()));
   const [thumb, setThumb] = useState(initial?.thumbnail_url ?? "");
   const [pdf, setPdf] = useState(initial?.printable_pdf_url ?? "");
 
   // konfigurasi per mesin
-  const [reference, setReference] = useState(
-    (cfg.reference_url as string) ?? "",
-  );
-  const [lineArt, setLineArt] = useState(
-    (cfg.svg_url as string) ?? (cfg.template_url as string) ?? "",
-  );
+  const [reference, setReference] = useState((cfg.reference_url as string) ?? "");
+  const [lineArt, setLineArt] = useState((cfg.svg_url as string) ?? (cfg.template_url as string) ?? "");
   const [writingItems, setWritingItems] = useState(
-    ((cfg.items as unknown[]) ?? [])
-      .filter((x) => typeof x === "string")
-      .join(", "),
+    ((cfg.items as unknown[]) ?? []).filter((x) => typeof x === "string").join(", "),
   );
   const [memoryItems, setMemoryItems] = useState<MemoryItem[]>(
-    Array.isArray(cfg.items) && typeof cfg.items[0] === "object"
-      ? (cfg.items as MemoryItem[])
-      : [{ emoji: "", name: "" }],
+    Array.isArray(cfg.items) && typeof cfg.items[0] === "object" ? (cfg.items as MemoryItem[]) : [{ emoji: "", name: "" }],
   );
-  const [puzzleImage, setPuzzleImage] = useState(
-    (cfg.image_url as string) ?? "",
-  );
-  const [grid, setGrid] = useState<2 | 3 | 4>(
-    (cfg.grid_size as 2 | 3 | 4) ?? 2,
-  );
+  const [puzzleImage, setPuzzleImage] = useState((cfg.image_url as string) ?? "");
+  const [grid, setGrid] = useState<2 | 3 | 4>((cfg.grid_size as 2 | 3 | 4) ?? 2);
+  const [winAudio, setWinAudio] = useState((cfg.win_audio_url as string) ?? "");
   const [storyPages, setStoryPages] = useState<StoryPage[]>(
-    Array.isArray(cfg.pages)
-      ? (cfg.pages as StoryPage[])
-      : [{ image: "", text: "" }],
+    Array.isArray(cfg.pages) && cfg.pages.length ? (cfg.pages as StoryPage[]) : [{ image: "", text: "" }],
   );
   const [moral, setMoral] = useState((cfg.moral as string) ?? "");
   const [storyPdf, setStoryPdf] = useState((cfg.pdf_url as string) ?? "");
-  const [storyMode, setStoryMode] = useState<"pdf" | "pages">(
-    cfg.pdf_url || !initial ? "pdf" : "pages",
-  );
+  const [pageAudio, setPageAudio] = useState<string[]>(Array.isArray(cfg.page_audio) ? (cfg.page_audio as string[]) : []);
+  const [storyMode, setStoryMode] = useState<"pdf" | "pages">(cfg.pdf_url || !initial ? "pdf" : "pages");
   const [flashItems, setFlashItems] = useState<FlashItem[]>(
-    Array.isArray(cfg.items) && typeof cfg.items[0] === "object"
-      ? (cfg.items as FlashItem[])
-      : [{ emoji: "", name: "" }],
+    Array.isArray(cfg.items) && typeof cfg.items[0] === "object" ? (cfg.items as FlashItem[]) : [{ emoji: "", name: "" }],
   );
 
   const [busy, setBusy] = useState(false);
@@ -97,17 +101,11 @@ export function ContentEditor({
   const engine = categories.find((c) => c.slug === category)?.engine;
   const subs = subcategories.filter((s) => s.category === category);
 
-  const buildConfig = (): ActivityConfig => {
+  const buildConfig = async (): Promise<ActivityConfig> => {
     switch (engine) {
       case "coloring":
         if (!lineArt) throw new Error("Unggah gambar garis untuk mewarnai.");
-        return reference
-          ? {
-              svg_url: lineArt,
-              default_palette: PALETTE,
-              reference_url: reference,
-            }
-          : { svg_url: lineArt, default_palette: PALETTE };
+        return clean({ svg_url: lineArt, default_palette: PALETTE, reference_url: reference || undefined });
       case "drawing":
         return lineArt ? { template_url: lineArt } : {};
       case "writing": {
@@ -115,51 +113,46 @@ export function ContentEditor({
           .split(",")
           .map((s) => s.trim())
           .filter(Boolean);
-        if (!items.length)
-          throw new Error("Isi minimal satu huruf/kata untuk ditebalkan.");
+        if (!items.length) throw new Error("Isi minimal satu huruf/kata untuk ditebalkan.");
         return { items };
       }
       case "memory": {
-        const items = memoryItems.filter(
-          (m) => m.name.trim() && (m.emoji?.trim() || m.image_url),
+        const items = memoryItems.filter((m) => m.name.trim() && (m.emoji?.trim() || m.image_url));
+        if (items.length < 2) throw new Error("Game memori butuh minimal 2 item (nama + emoji/gambar).");
+        const ready = await Promise.all(
+          items.map(async (m) => clean({ ...m, name: m.name.trim(), image_url: await pdfToImage(m.image_url, "memory") })),
         );
-        if (items.length < 2)
-          throw new Error(
-            "Game memori butuh minimal 2 item (nama + emoji/gambar).",
-          );
-        const levels = [4, 8, 12].filter((n) => n / 2 <= items.length);
-        return { items, levels };
+        const levels = [4, 8, 12].filter((n) => n / 2 <= ready.length);
+        return { items: ready, levels };
       }
       case "puzzle":
         if (!puzzleImage) throw new Error("Unggah gambar puzzle.");
-        return { image_url: puzzleImage, grid_size: grid };
+        return clean({ image_url: puzzleImage, grid_size: grid, win_audio_url: winAudio || undefined });
       case "story": {
         if (storyMode === "pdf") {
           if (!storyPdf) throw new Error("Unggah PDF cerita.");
-          return moral.trim()
-            ? { pages: [], pdf_url: storyPdf, moral: moral.trim() }
-            : { pages: [], pdf_url: storyPdf };
+          // buang audio kosong di akhir; yang di tengah tetap menjaga urutan halaman
+          const audio = [...pageAudio];
+          while (audio.length && !audio[audio.length - 1]) audio.pop();
+          return clean({ pages: [], pdf_url: storyPdf, page_audio: audio.length ? audio : undefined, moral: moral.trim() || undefined });
         }
-        const pages = storyPages
-          .map((p) => ({ ...p, text: p.text.trim() }))
-          .filter((p) => p.text || p.image);
+        const pages = await Promise.all(
+          storyPages
+            .map((p) => ({ ...p, text: p.text.trim() }))
+            .filter((p) => p.text || p.image)
+            .map(async (p) => clean({ ...p, image: (await pdfToImage(p.image, "story")) ?? "" })),
+        );
         if (!pages.length) throw new Error("Cerita butuh minimal 1 halaman.");
-        return moral.trim() ? { pages, moral: moral.trim() } : { pages };
+        return clean({ pages, moral: moral.trim() || undefined });
       }
       case "flashcard": {
-        const items = flashItems
-          .filter((m) => m.name.trim() && (m.emoji?.trim() || m.image_url))
-          .map(
-            (m) =>
-              Object.fromEntries(
-                Object.entries({ ...m, name: m.name.trim() }).filter(
-                  ([, v]) => v !== "" && v !== undefined,
-                ),
-              ) as unknown as FlashItem,
-          );
-        if (items.length < 2)
-          throw new Error("Butuh minimal 2 kartu (nama + emoji/gambar).");
-        return { items };
+        const items = flashItems.filter((m) => m.name.trim() && (m.emoji?.trim() || m.image_url));
+        if (items.length < 2) throw new Error("Butuh minimal 2 kartu (nama + emoji/gambar).");
+        return {
+          items: await Promise.all(
+            items.map(async (m) => clean({ ...m, name: m.name.trim(), image_url: await pdfToImage(m.image_url, "flashcard") })),
+          ),
+        };
       }
       default:
         throw new Error("Pilih kategori.");
@@ -169,8 +162,10 @@ export function ContentEditor({
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setBusy(true);
     try {
-      const config = buildConfig();
+      if (!title.trim()) throw new Error("Isi judul konten.");
+      const config = await buildConfig();
       let thumbnail =
         thumb ||
         (engine === "coloring" || engine === "drawing"
@@ -186,14 +181,10 @@ export function ContentEditor({
                 : memoryItems[0]?.emoji) ||
         "";
       if (!thumbnail) throw new Error("Tambahkan gambar sampul.");
-      setBusy(true);
       // Sampul dari PDF → dirender sekali jadi gambar kecil agar grid tetap ringan
       if (isPdf(thumbnail)) {
         const c = downscale(await rasterize(thumbnail, 640), 480);
-        thumbnail = await repo.uploadFile(
-          await canvasToFile(c, "sampul.jpg", "image/jpeg", 0.85),
-          "thumbnails",
-        );
+        thumbnail = await repo.uploadFile(await canvasToFile(c, "sampul.jpg", "image/jpeg", 0.85), "thumbnails");
       }
       await repo.saveActivity({
         id: initial?.id,
@@ -216,532 +207,323 @@ export function ContentEditor({
     }
   };
 
-  return (
-    <form onSubmit={save} className="grid gap-5 md:grid-cols-[1fr_260px]">
-      <div className="space-y-4">
-        <Field label="Judul">
-          <input
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className={inputCls}
-            placeholder="mis. Kupu-kupu di taman"
-          />
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Kategori menu"
-            hint={engine ? ENGINE_LABEL[engine] : undefined}
-          >
-            <select
-              value={category}
-              onChange={(e) => {
-                setCategory(e.target.value);
-                setSubId("");
-              }}
-              className={inputCls}
-            >
-              {categories.map((c) => (
-                <option key={c.slug} value={c.slug}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field
-            label="Sub kategori"
-            hint={
-              subs.length
-                ? "Opsional"
-                : "Belum ada. Tambahkan di menu Kategori menu."
-            }
-          >
-            <select
-              value={subId}
-              onChange={(e) => setSubId(e.target.value)}
-              className={inputCls}
-              disabled={!subs.length}
-            >
-              <option value="">— Tanpa sub kategori —</option>
-              {subs.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.emoji} {s.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Tema mingguan" hint="Opsional">
-            <select
-              value={themeSlug}
-              onChange={(e) => setThemeSlug(e.target.value)}
-              className={inputCls}
-            >
-              <option value="">— Tanpa tema —</option>
-              {themes.map((t) => (
-                <option key={t.slug} value={t.slug}>
-                  {t.emoji} {t.title}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
+  const setPage = (i: number, patch: Partial<StoryPage>) => setStoryPages(storyPages.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const movePage = (i: number, d: number) => {
+    const next = [...storyPages];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    setStoryPages(next);
+  };
+  const setFlash = (i: number, patch: Partial<FlashItem>) => setFlashItems(flashItems.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const setMemory = (i: number, patch: Partial<MemoryItem>) => setMemoryItems(memoryItems.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
-        {/* Isi sesuai mesin */}
-        <div className="rounded-2xl border border-line bg-mist/40 p-4">
-          <p className="mb-3 text-xs font-extrabold uppercase tracking-wider text-muted">
-            Isi aktivitas
-          </p>
-          {engine === "coloring" && (
-            <Field
-              label="Gambar mewarnai"
-              hint="Gambar (SVG/PNG/JPG) atau PDF bergaris hitam. Latar putih otomatis dibuat transparan; anak mewarnai di bawah garis."
-            >
-              <AssetInput
-                value={lineArt}
-                onChange={setLineArt}
-                folder="coloring"
-                accept="image/*,application/pdf"
-              />
+  return (
+    <form onSubmit={save} className="mx-auto flex max-w-3xl flex-col gap-4">
+      {/* ── Dasar ── */}
+      <Section title="Dasar">
+        <Field label="Judul">
+          <input required value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} placeholder="mis. Kupu-kupu di taman" />
+        </Field>
+        <Group label="Kategori menu" hint={engine ? `Jenis aktivitas: ${ENGINE_LABEL[engine]}` : undefined}>
+          <Choice
+            value={category}
+            onChange={(v) => {
+              setCategory(v);
+              setSubId("");
+            }}
+            options={categories.map((c) => ({ value: c.slug, label: c.name, icon: <span aria-hidden>{engineArt(c.engine).emoji}</span> }))}
+          />
+        </Group>
+        <Group label="Sub kategori" hint={subs.length ? "Opsional" : "Belum ada sub kategori. Tambahkan di menu Kategori menu."}>
+          {subs.length > 0 && (
+            <Choice
+              value={subId}
+              onChange={setSubId}
+              options={[{ value: "", label: "Tanpa sub" }, ...subs.map((s) => ({ value: s.id, label: s.name, icon: <span aria-hidden>{s.emoji}</span> }))]}
+            />
+          )}
+        </Group>
+        {themes.length > 0 && (
+          <Group label="Tema mingguan" hint="Opsional">
+            <Choice
+              value={themeSlug}
+              onChange={setThemeSlug}
+              options={[{ value: "", label: "Tanpa tema" }, ...themes.map((t) => ({ value: t.slug, label: t.title, icon: <span aria-hidden>{t.emoji}</span> }))]}
+            />
+          </Group>
+        )}
+      </Section>
+
+      {/* ── Isi sesuai mesin ── */}
+      <Section title="Isi aktivitas">
+        {engine === "coloring" && (
+          <>
+            <Field label="Gambar mewarnai" hint="Gambar (SVG/PNG/JPG) atau PDF bergaris hitam. Latar putih otomatis dibuat transparan.">
+              <AssetInput value={lineArt} onChange={setLineArt} folder="coloring" />
             </Field>
-          )}
-          {engine === "coloring" && (
-            <div className="mt-3">
-              <Field
-                label="Gambar contoh berwarna (PDF)"
-                hint="Opsional. Tampil di bawah ukuran pensil; anak bisa mengetuknya untuk melihat contoh lebih besar."
-              >
-                <AssetInput
-                  value={reference}
-                  onChange={setReference}
-                  folder="reference"
-                  accept="application/pdf"
-                />
-              </Field>
-            </div>
-          )}
-          {engine === "drawing" && (
-            <Field
-              label="Bingkai / template"
-              hint="Opsional, gambar atau PDF. Kosongkan untuk kanvas putih bebas."
-            >
-              <AssetInput
-                value={lineArt}
-                onChange={setLineArt}
-                folder="drawing"
-                accept="image/*,application/pdf"
-              />
+            <Field label="Gambar contoh berwarna" hint="Opsional, gambar atau PDF. Tampil di bawah ukuran pensil; anak bisa mengetuknya untuk melihat lebih besar.">
+              <AssetInput value={reference} onChange={setReference} folder="reference" />
             </Field>
-          )}
-          {engine === "writing" && (
-            <Field
-              label="Huruf, angka, atau kata"
-              hint="Pisahkan dengan koma, mis. A, B, C atau IBU, BOLA"
-            >
-              <input
-                value={writingItems}
-                onChange={(e) => setWritingItems(e.target.value.toUpperCase())}
-                className={inputCls}
-                placeholder="A, B, C, D, E"
-              />
+          </>
+        )}
+
+        {engine === "drawing" && (
+          <Field label="Bingkai / template" hint="Opsional, gambar atau PDF. Kosongkan untuk kanvas putih bebas.">
+            <AssetInput value={lineArt} onChange={setLineArt} folder="drawing" />
+          </Field>
+        )}
+
+        {engine === "writing" && (
+          <Field label="Huruf, angka, atau kata" hint="Pisahkan dengan koma, mis. A, B, C atau IBU, BOLA">
+            <input value={writingItems} onChange={(e) => setWritingItems(e.target.value.toUpperCase())} className={inputCls} placeholder="A, B, C, D, E" />
+          </Field>
+        )}
+
+        {engine === "puzzle" && (
+          <>
+            <Field label="Gambar puzzle" hint="Gambar atau PDF (halaman pertama). Dipotong otomatis mengikuti rasio gambar.">
+              <AssetInput value={puzzleImage} onChange={setPuzzleImage} folder="puzzle" />
             </Field>
-          )}
-          {engine === "puzzle" && (
-            <div className="space-y-3">
-              <Field
-                label="Gambar puzzle"
-                hint="Gambar atau PDF (halaman pertama). Dipotong otomatis mengikuti rasio gambar."
-              >
-                <AssetInput
-                  value={puzzleImage}
-                  onChange={setPuzzleImage}
-                  folder="puzzle"
-                  accept="image/*,application/pdf"
-                />
-              </Field>
-              <Field
-                label="Jumlah potongan bawaan"
-                hint="Anak tetap bisa memilih 4, 9, atau 16 potong."
-              >
-                <select
-                  value={grid}
-                  onChange={(e) => setGrid(Number(e.target.value) as 2 | 3 | 4)}
-                  className={inputCls}
-                >
-                  <option value={2}>2 × 2 (4 potong)</option>
-                  <option value={3}>3 × 3 (9 potong)</option>
-                  <option value={4}>4 × 4 (16 potong)</option>
-                </select>
-              </Field>
-              {puzzleImage && (
-                <div>
-                  <p className="mb-1.5 text-sm font-bold">Pratinjau potongan</p>
-                  <div className="relative w-48 overflow-hidden rounded-xl border border-line bg-white shadow-sm">
-                    <Thumb src={puzzleImage} className="block w-full" />
-                    <span
-                      className="absolute inset-0"
-                      style={{
-                        backgroundImage:
-                          "linear-gradient(to right, rgba(255,255,255,.95) 2px, transparent 2px), linear-gradient(to bottom, rgba(255,255,255,.95) 2px, transparent 2px)",
-                        backgroundSize: `${100 / grid}% ${100 / grid}%`,
-                        backgroundPosition: "-1px -1px",
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-          {engine === "story" && (
-            <div className="space-y-3">
-              <div className="inline-flex gap-1 rounded-xl bg-white p-1 ring-1 ring-line">
-                {(
-                  [
-                    ["pdf", "Unggah PDF (jadi slide)"],
-                    ["pages", "Tulis halaman (dibacakan)"],
-                  ] as const
-                ).map(([m, label]) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setStoryMode(m)}
-                    className={`h-8 cursor-pointer rounded-lg px-3 text-sm font-bold ${storyMode === m ? "bg-navy text-white" : "text-muted hover:text-navy"}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {storyMode === "pdf" ? (
-                <Field
-                  label="File PDF cerita"
-                  hint="Setiap halaman PDF menjadi satu slide. Anak membalik halaman dengan panah lanjut & kembali (atau geser di layar sentuh)."
-                >
-                  <AssetInput
-                    value={storyPdf}
-                    onChange={setStoryPdf}
-                    folder="story"
-                    accept="application/pdf"
+            <Group label="Jumlah potongan bawaan" hint="Anak tetap bisa memilih 4, 9, atau 16 potong.">
+              <Choice
+                value={grid}
+                onChange={setGrid}
+                options={[
+                  { value: 2, label: "4 potong" },
+                  { value: 3, label: "9 potong" },
+                  { value: 4, label: "16 potong" },
+                ]}
+              />
+            </Group>
+            {puzzleImage && (
+              <div>
+                <p className="mb-1.5 text-sm font-bold">Pratinjau potongan</p>
+                <div className="relative w-48 overflow-hidden rounded-xl border border-line bg-white shadow-sm">
+                  <Thumb src={puzzleImage} className="block w-full" />
+                  <span
+                    className="absolute inset-0"
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(to right, rgba(255,255,255,.95) 2px, transparent 2px), linear-gradient(to bottom, rgba(255,255,255,.95) 2px, transparent 2px)",
+                      backgroundSize: `${100 / grid}% ${100 / grid}%`,
+                      backgroundPosition: "-1px -1px",
+                    }}
                   />
+                </div>
+              </div>
+            )}
+            <Group label="Suara saat puzzle selesai" hint="Opsional. MP3/M4A/WAV, maks. 15 MB.">
+              <AudioInput value={winAudio} onChange={setWinAudio} />
+            </Group>
+          </>
+        )}
+
+        {engine === "story" && (
+          <>
+            <Choice
+              value={storyMode}
+              onChange={setStoryMode}
+              options={[
+                { value: "pdf", label: "Unggah PDF (jadi slide)" },
+                { value: "pages", label: "Tulis halaman (dibacakan)" },
+              ]}
+            />
+            {storyMode === "pdf" ? (
+              <>
+                <Field label="File PDF cerita" hint="Setiap halaman PDF menjadi satu slide dengan panah lanjut & kembali.">
+                  <AssetInput value={storyPdf} onChange={setStoryPdf} folder="story" accept="application/pdf" />
                 </Field>
-              ) : (
-                <>
-                  <p className="text-sm font-bold">Halaman cerita</p>
-                  {storyPages.map((p, i) => {
-                    const setPage = (patch: Partial<StoryPage>) =>
-                      setStoryPages(
-                        storyPages.map((x, j) =>
-                          j === i ? { ...x, ...patch } : x,
-                        ),
-                      );
-                    const move = (d: number) => {
-                      const next = [...storyPages];
-                      [next[i], next[i + d]] = [next[i + d], next[i]];
-                      setStoryPages(next);
-                    };
-                    return (
-                      <div
-                        key={i}
-                        className="rounded-xl border border-line bg-white p-3"
-                      >
-                        <div className="mb-2 flex items-center gap-1">
-                          <span className="mr-auto text-xs font-extrabold text-muted">
-                            Halaman {i + 1}
-                          </span>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label="Naikkan"
-                            onClick={() => move(-1)}
-                            disabled={i === 0}
-                          >
-                            <ArrowUp size={14} />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label="Turunkan"
-                            onClick={() => move(1)}
-                            disabled={i === storyPages.length - 1}
-                          >
-                            <ArrowDown size={14} />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label="Hapus halaman"
-                            onClick={() =>
-                              setStoryPages(
-                                storyPages.filter((_, j) => j !== i),
-                              )
-                            }
-                            disabled={storyPages.length <= 1}
-                          >
-                            <Trash2 size={14} />
-                          </Button>
+                <Group label="Audio per halaman" hint="Opsional. Diputar otomatis saat halaman tampil; anak bisa memutar ulang dengan tombol Dengarkan.">
+                  <div className="space-y-2">
+                    {pageAudio.map((a, i) => (
+                      <div key={i} className="flex items-center gap-2">
+                        <span className="w-20 shrink-0 text-xs font-extrabold text-muted">Halaman {i + 1}</span>
+                        <div className="min-w-0 flex-1">
+                          <AudioInput value={a} onChange={(v) => setPageAudio(pageAudio.map((x, j) => (j === i ? v : x)))} folder="audio/story" />
                         </div>
-                        <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
-                          <AssetInput
-                            value={p.image}
-                            onChange={(v) => setPage({ image: v })}
-                            folder="story"
-                            allowEmoji
-                          />
-                          <textarea
-                            value={p.text}
-                            onChange={(e) => setPage({ text: e.target.value })}
-                            rows={4}
-                            className={`${inputCls} h-auto py-2`}
-                            placeholder="Kalimat pendek yang akan dibacakan, mis. Kelinci kecil melompat ke kebun wortel."
-                          />
-                        </div>
+                        <Button variant="ghost" size="sm" aria-label="Hapus baris audio" onClick={() => setPageAudio(pageAudio.filter((_, j) => j !== i))}>
+                          <Trash2 size={14} />
+                        </Button>
                       </div>
-                    );
-                  })}
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() =>
-                      setStoryPages([...storyPages, { image: "", text: "" }])
-                    }
-                    disabled={storyPages.length >= 20}
-                  >
-                    <Plus size={15} /> Tambah halaman ({storyPages.length}/20)
-                  </Button>
-                </>
-              )}
-              <Field
-                label="Pesan moral"
-                hint="Opsional, muncul di akhir cerita."
-              >
-                <input
-                  value={moral}
-                  onChange={(e) => setMoral(e.target.value)}
-                  className={inputCls}
-                  placeholder="mis. Berbagi itu menyenangkan."
-                />
-              </Field>
-              {storyMode === "pages" && (
-                <p className="text-xs text-muted">
-                  Ilustrasi bisa gambar/foto atau emoji. Tips: 1–2 kalimat per
-                  halaman agar mudah diikuti anak.
-                </p>
-              )}
-            </div>
-          )}
-          {engine === "flashcard" && (
-            <div className="space-y-2">
-              <p className="text-sm font-bold">Kartu</p>
-              {flashItems.map((m, i) => {
-                const setItem = (patch: Partial<FlashItem>) =>
-                  setFlashItems(
-                    flashItems.map((x, j) =>
-                      j === i ? { ...x, ...patch } : x,
-                    ),
-                  );
-                return (
-                  <div
-                    key={i}
-                    className="grid gap-2 rounded-xl border border-line bg-white p-2.5 sm:grid-cols-[64px_1fr_1fr_auto]"
-                  >
-                    <input
-                      value={m.emoji ?? ""}
-                      onChange={(e) => setItem({ emoji: e.target.value })}
-                      className={`${inputCls} text-center text-lg`}
-                      placeholder="🐱"
-                      aria-label="Emoji"
-                    />
-                    <input
-                      value={m.name}
-                      onChange={(e) => setItem({ name: e.target.value })}
-                      className={inputCls}
-                      placeholder="Nama, mis. Kucing"
-                      aria-label="Nama"
-                    />
-                    <input
-                      value={m.sound ?? ""}
-                      onChange={(e) => setItem({ sound: e.target.value })}
-                      className={inputCls}
-                      placeholder="Bunyi, mis. Meong!"
-                      aria-label="Bunyi"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label="Hapus kartu"
-                      onClick={() =>
-                        setFlashItems(flashItems.filter((_, j) => j !== i))
-                      }
-                      disabled={flashItems.length <= 1}
-                    >
-                      <Trash2 size={15} />
+                    ))}
+                    <Button variant="secondary" size="sm" onClick={() => setPageAudio([...pageAudio, ""])} disabled={pageAudio.length >= 60}>
+                      <Plus size={15} /> Audio halaman {pageAudio.length + 1}
                     </Button>
-                    <input
-                      value={m.fact ?? ""}
-                      onChange={(e) => setItem({ fact: e.target.value })}
-                      className={`${inputCls} sm:col-span-3 sm:col-start-2`}
-                      placeholder="Fakta singkat, mis. Kucing suka tidur siang."
-                      aria-label="Fakta"
-                    />
-                    <div className="sm:col-span-3 sm:col-start-2">
-                      <AssetInput
-                        value={m.image_url ?? ""}
-                        onChange={(v) => setItem({ image_url: v || undefined })}
-                        folder="flashcard"
-                      />
-                    </div>
                   </div>
-                );
-              })}
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  setFlashItems([...flashItems, { emoji: "", name: "" }])
-                }
-                disabled={flashItems.length >= 30}
-              >
-                <Plus size={15} /> Tambah kartu ({flashItems.length})
-              </Button>
-              <p className="text-xs text-muted">
-                Gambar/foto opsional; bila diisi, menggantikan emoji. Nama,
-                bunyi, dan fakta dibacakan.
-              </p>
-            </div>
-          )}
-          {engine === "memory" && (
-            <div className="space-y-2">
-              <p className="text-sm font-bold">Pasangan kartu</p>
-              {memoryItems.map((m, i) => (
-                <div key={i} className="flex items-center gap-2">
+                </Group>
+              </>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm font-bold">Halaman cerita</p>
+                {storyPages.map((p, i) => (
+                  <div key={i} className="space-y-2 rounded-xl border border-line bg-white p-3">
+                    <div className="flex items-center gap-1">
+                      <span className="mr-auto text-xs font-extrabold text-muted">Halaman {i + 1}</span>
+                      <Button variant="ghost" size="sm" aria-label="Naikkan" onClick={() => movePage(i, -1)} disabled={i === 0}>
+                        <ArrowUp size={14} />
+                      </Button>
+                      <Button variant="ghost" size="sm" aria-label="Turunkan" onClick={() => movePage(i, 1)} disabled={i === storyPages.length - 1}>
+                        <ArrowDown size={14} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Hapus halaman"
+                        onClick={() => setStoryPages(storyPages.filter((_, j) => j !== i))}
+                        disabled={storyPages.length <= 1}
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                    <AssetInput value={p.image} onChange={(v) => setPage(i, { image: v })} folder="story" allowEmoji />
+                    <textarea
+                      value={p.text}
+                      onChange={(e) => setPage(i, { text: e.target.value })}
+                      rows={3}
+                      className={`${inputCls} h-auto py-2`}
+                      placeholder="Kalimat pendek yang akan dibacakan, mis. Kelinci kecil melompat ke kebun wortel."
+                    />
+                    <AudioInput value={p.audio_url ?? ""} onChange={(v) => setPage(i, { audio_url: v || undefined })} folder="audio/story" />
+                  </div>
+                ))}
+                <Button variant="secondary" size="sm" onClick={() => setStoryPages([...storyPages, { image: "", text: "" }])} disabled={storyPages.length >= 20}>
+                  <Plus size={15} /> Tambah halaman ({storyPages.length}/20)
+                </Button>
+                <p className="text-xs text-muted">Ilustrasi bisa gambar, PDF, atau emoji. Audio opsional; bila diisi, menggantikan suara bacaan otomatis.</p>
+              </div>
+            )}
+            <Field label="Pesan moral" hint="Opsional, muncul di akhir cerita.">
+              <input value={moral} onChange={(e) => setMoral(e.target.value)} className={inputCls} placeholder="mis. Berbagi itu menyenangkan." />
+            </Field>
+          </>
+        )}
+
+        {engine === "flashcard" && (
+          <div className="space-y-3">
+            <p className="text-sm font-bold">Kartu</p>
+            {flashItems.map((m, i) => (
+              <div key={i} className="space-y-2 rounded-xl border border-line bg-white p-3">
+                <div className="flex items-center gap-2">
                   <input
                     value={m.emoji ?? ""}
-                    onChange={(e) =>
-                      setMemoryItems(
-                        memoryItems.map((x, j) =>
-                          j === i ? { ...x, emoji: e.target.value } : x,
-                        ),
-                      )
-                    }
-                    className={`${inputCls} w-16 text-center text-lg`}
+                    onChange={(e) => setFlash(i, { emoji: e.target.value })}
+                    className={`${inputCls} w-16 shrink-0 text-center text-lg`}
                     placeholder="🐱"
                     aria-label="Emoji"
                   />
+                  <input value={m.name} onChange={(e) => setFlash(i, { name: e.target.value })} className={inputCls} placeholder="Nama, mis. Kucing" aria-label="Nama" />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Hapus kartu"
+                    onClick={() => setFlashItems(flashItems.filter((_, j) => j !== i))}
+                    disabled={flashItems.length <= 1}
+                  >
+                    <Trash2 size={15} />
+                  </Button>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input value={m.sound ?? ""} onChange={(e) => setFlash(i, { sound: e.target.value })} className={inputCls} placeholder="Bunyi, mis. Meong!" aria-label="Bunyi" />
                   <input
-                    value={m.name}
-                    onChange={(e) =>
-                      setMemoryItems(
-                        memoryItems.map((x, j) =>
-                          j === i ? { ...x, name: e.target.value } : x,
-                        ),
-                      )
-                    }
+                    value={m.fact ?? ""}
+                    onChange={(e) => setFlash(i, { fact: e.target.value })}
                     className={inputCls}
-                    placeholder="Nama benda (dilafalkan)"
-                    aria-label="Nama"
+                    placeholder="Fakta singkat, mis. Kucing suka tidur siang."
+                    aria-label="Fakta"
                   />
+                </div>
+                <AssetInput value={m.image_url ?? ""} onChange={(v) => setFlash(i, { image_url: v || undefined })} folder="flashcard" />
+                <AudioInput value={m.audio_url ?? ""} onChange={(v) => setFlash(i, { audio_url: v || undefined })} folder="audio/flashcard" />
+              </div>
+            ))}
+            <Button variant="secondary" size="sm" onClick={() => setFlashItems([...flashItems, { emoji: "", name: "" }])} disabled={flashItems.length >= 30}>
+              <Plus size={15} /> Tambah kartu ({flashItems.length})
+            </Button>
+            <p className="text-xs text-muted">Gambar (atau PDF) opsional; bila diisi menggantikan emoji. Audio opsional, mis. suara asli hewan, diputar setelah nama disebut.</p>
+          </div>
+        )}
+
+        {engine === "memory" && (
+          <div className="space-y-3">
+            <p className="text-sm font-bold">Pasangan kartu</p>
+            {memoryItems.map((m, i) => (
+              <div key={i} className="space-y-2 rounded-xl border border-line bg-white p-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    value={m.emoji ?? ""}
+                    onChange={(e) => setMemory(i, { emoji: e.target.value })}
+                    className={`${inputCls} w-16 shrink-0 text-center text-lg`}
+                    placeholder="🐱"
+                    aria-label="Emoji"
+                  />
+                  <input value={m.name} onChange={(e) => setMemory(i, { name: e.target.value })} className={inputCls} placeholder="Nama benda (dilafalkan)" aria-label="Nama" />
                   <Button
                     variant="ghost"
                     size="sm"
                     aria-label="Hapus item"
-                    onClick={() =>
-                      setMemoryItems(memoryItems.filter((_, j) => j !== i))
-                    }
+                    onClick={() => setMemoryItems(memoryItems.filter((_, j) => j !== i))}
                     disabled={memoryItems.length <= 1}
                   >
                     <Trash2 size={15} />
                   </Button>
                 </div>
-              ))}
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  setMemoryItems([...memoryItems, { emoji: "", name: "" }])
-                }
-                disabled={memoryItems.length >= 6}
-              >
-                <Plus size={15} /> Tambah item ({memoryItems.length}/6)
-              </Button>
-              <p className="text-xs text-muted">
-                2 item = level 4 kartu, 4 item = 8 kartu, 6 item = 12 kartu.
-              </p>
-            </div>
+                <AssetInput value={m.image_url ?? ""} onChange={(v) => setMemory(i, { image_url: v || undefined })} folder="memory" />
+                <AudioInput value={m.audio_url ?? ""} onChange={(v) => setMemory(i, { audio_url: v || undefined })} folder="audio/memory" />
+              </div>
+            ))}
+            <Button variant="secondary" size="sm" onClick={() => setMemoryItems([...memoryItems, { emoji: "", name: "" }])} disabled={memoryItems.length >= 6}>
+              <Plus size={15} /> Tambah item ({memoryItems.length}/6)
+            </Button>
+            <p className="text-xs text-muted">2 item = level 4 kartu, 4 item = 8 kartu, 6 item = 12 kartu. Gambar/PDF dan audio opsional.</p>
+          </div>
+        )}
+      </Section>
+
+      {/* ── Tampilan & jadwal ── */}
+      <Section title="Tampilan & jadwal">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Sampul kartu" hint="Gambar, PDF, atau emoji. Kosongkan untuk memakai gambar aktivitas.">
+            <AssetInput value={thumb} onChange={setThumb} folder="thumbnails" allowEmoji />
+          </Field>
+          {(engine === "coloring" || engine === "drawing") && (
+            <Field label="Lembar cetak PDF" hint="Opsional. Lembar kosong yang bisa diunduh di studio.">
+              <AssetInput value={pdf} onChange={setPdf} folder="pdf" accept="application/pdf" />
+            </Field>
           )}
         </div>
-
-        <Field
-          label="Lembar cetak PDF"
-          hint="Opsional. Muncul sebagai tombol unduh di studio menggambar/mewarnai."
-        >
-          <AssetInput
-            value={pdf}
-            onChange={setPdf}
-            folder="pdf"
-            accept="application/pdf"
-          />
-        </Field>
-      </div>
-
-      <div className="space-y-4">
-        <Field
-          label="Sampul kartu"
-          hint="Kosongkan untuk memakai gambar aktivitas."
-        >
-          <AssetInput
-            value={thumb}
-            onChange={setThumb}
-            folder="thumbnails"
-            allowEmoji
-          />
-        </Field>
-        <Field label="Usia">
-          <select
+        <Group label="Usia">
+          <Choice
             value={age}
-            onChange={(e) => setAge(e.target.value as AgeGroup)}
-            className={inputCls}
-          >
-            <option value="all">Semua usia</option>
-            <option value="3-5">3–5 tahun</option>
-            <option value="6-9">6–9 tahun</option>
-          </select>
-        </Field>
-        <Field
-          label="Tanggal tayang"
-          hint="Konten muncul otomatis pada waktu ini."
-        >
-          <input
-            type="datetime-local"
-            required
-            value={publishAt}
-            onChange={(e) => setPublishAt(e.target.value)}
-            className={inputCls}
+            onChange={setAge}
+            options={[
+              { value: "all", label: "Semua usia" },
+              { value: "3-5", label: "3–5 tahun" },
+              { value: "6-9", label: "6–9 tahun" },
+            ]}
           />
-        </Field>
-        <label className="flex cursor-pointer items-center justify-between rounded-xl border border-line bg-white p-3">
-          <span>
-            <span className="block text-sm font-bold">Konten premium</span>
-            <span className="text-xs text-muted">Hanya untuk pelanggan</span>
-          </span>
-          <input
-            type="checkbox"
-            checked={premium}
-            onChange={(e) => setPremium(e.target.checked)}
-            className="h-5 w-5 cursor-pointer accent-[#FF8A3D]"
-          />
-        </label>
-
-        {error && (
-          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-600">
-            {error}
-          </p>
-        )}
-        <div className="flex gap-2">
-          <Button variant="secondary" onClick={onCancel} className="flex-1">
-            Batal
-          </Button>
-          <Button type="submit" disabled={busy} className="flex-1">
-            {busy ? "Menyimpan…" : "Simpan"}
-          </Button>
+        </Group>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Tanggal tayang" hint="Konten muncul otomatis pada waktu ini.">
+            <input type="datetime-local" required value={publishAt} onChange={(e) => setPublishAt(e.target.value)} className={inputCls} />
+          </Field>
+          <label className="flex cursor-pointer items-center justify-between self-start rounded-xl border border-line bg-white p-3 sm:mt-6">
+            <span>
+              <span className="block text-sm font-bold">Konten premium</span>
+              <span className="text-xs text-muted">Hanya untuk pelanggan</span>
+            </span>
+            <input type="checkbox" checked={premium} onChange={(e) => setPremium(e.target.checked)} className="h-5 w-5 cursor-pointer accent-[#FF8A3D]" />
+          </label>
         </div>
+      </Section>
+
+      {/* ── Tombol: selalu terlihat di bawah ── */}
+      <div className="sticky -bottom-5 z-10 -mx-5 -mb-5 flex flex-wrap items-center gap-2 border-t border-line bg-white/95 px-5 py-3 backdrop-blur">
+        {error && <p className="w-full rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-600">{error}</p>}
+        <Button variant="secondary" onClick={onCancel} className="ml-auto min-w-28">
+          Batal
+        </Button>
+        <Button type="submit" disabled={busy} className="min-w-36">
+          {busy ? "Menyimpan…" : "Simpan"}
+        </Button>
       </div>
     </form>
   );

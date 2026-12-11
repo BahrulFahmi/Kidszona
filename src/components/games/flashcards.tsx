@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, HelpCircle, Sparkles, Volume2 } from "lucide-react";
-import { narrate, play, stopSpeaking } from "@/lib/sound";
+import { narrate, play, playClip, stopSpeaking } from "@/lib/sound";
 import type { FlashcardConfig, FlashItem } from "@/lib/types";
 import { Celebration } from "../celebration";
 
@@ -75,7 +75,14 @@ function Learn({ items, onQuiz }: { items: FlashItem[]; onQuiz: () => void }) {
   const color = COLORS[i % COLORS.length];
 
   const say = useCallback(() => {
-    if (item) narrate(sayItem(item), { rate: 0.9 });
+    if (!item) return;
+    // Ada rekaman suara asli: sebut nama → putar rekaman → bacakan fakta
+    if (item.audio_url) {
+      const url = item.audio_url;
+      narrate(`${item.name}.`, { rate: 0.9, onEnd: () => playClip(url, () => item.fact && narrate(item.fact, { rate: 0.9 })) });
+      return;
+    }
+    narrate(sayItem(item), { rate: 0.9 });
   }, [item]);
 
   useEffect(() => {

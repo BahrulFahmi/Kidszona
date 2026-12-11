@@ -117,7 +117,39 @@ export function narrate(text: string, opts: { onWord?: (charIndex: number) => vo
 }
 
 export function stopSpeaking() {
+  stopClip();
   if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+}
+
+let clip: HTMLAudioElement | null = null;
+
+/** Putar rekaman audio konten (menghentikan bacaan/rekaman sebelumnya). Mengembalikan fungsi berhenti. */
+export function playClip(url: string, onEnd?: () => void) {
+  stopClip();
+  if (muted || typeof window === "undefined") {
+    onEnd?.();
+    return () => {};
+  }
+  window.speechSynthesis?.cancel();
+  const a = new Audio(url);
+  clip = a;
+  let stopped = false;
+  const end = () => {
+    if (!stopped) onEnd?.();
+  };
+  a.onended = end;
+  a.onerror = end;
+  void a.play().catch(end);
+  return () => {
+    stopped = true;
+    a.pause();
+    if (clip === a) clip = null;
+  };
+}
+
+export function stopClip() {
+  clip?.pause();
+  clip = null;
 }
 
 export function playUrl(url: string | undefined) {
