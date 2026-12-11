@@ -105,7 +105,7 @@ export function MemoryGame({ title, config }: { title: string; config: MemoryCon
                   play("pop");
                   start(n);
                 }}
-                className={`card-lift flex h-28 w-28 cursor-pointer flex-col items-center justify-center rounded-2xl font-display text-white ${["bg-mint", "bg-turquoise", "bg-berry"][i % 3]}`}
+                className={`btn3d flex h-28 w-28 cursor-pointer flex-col items-center justify-center rounded-3xl font-display text-white ${["bg-mint", "bg-turquoise", "bg-berry"][i % 3]}`}
               >
                 <span className="text-3xl font-semibold">{n}</span>
                 <span className="text-sm font-semibold">{LEVEL_LABEL[n] ?? "kartu"}</span>
@@ -128,12 +128,15 @@ export function MemoryGame({ title, config }: { title: string; config: MemoryCon
                   className="no-select aspect-square cursor-pointer [perspective:800px]"
                 >
                   <motion.div className="relative h-full w-full [transform-style:preserve-3d]" animate={{ rotateY: faceUp ? 180 : 0 }} transition={{ type: "spring", stiffness: 260, damping: 22 }}>
-                    <div className="absolute inset-0 grid place-items-center rounded-2xl bg-gradient-to-br from-tangerine to-berry text-3xl text-white shadow-sm [backface-visibility:hidden]">
-                      <span aria-hidden>✦</span>
+                    <div
+                      className="absolute inset-0 grid place-items-center rounded-2xl border-[2.5px] border-[#E9A93B] bg-buttercup text-4xl text-white shadow-[0_4px_0_#E9A93B] [backface-visibility:hidden]"
+                      style={{ backgroundImage: "radial-gradient(circle, rgba(255,255,255,.45) 2px, transparent 2.5px)", backgroundSize: "18px 18px" }}
+                    >
+                      <span aria-hidden className="drop-shadow-[0_2px_0_#E9A93B]">★</span>
                     </div>
                     <div
-                      className={`absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-2xl border-2 bg-white [backface-visibility:hidden] [transform:rotateY(180deg)] ${
-                        isMatched ? "border-mint" : "border-line"
+                      className={`absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-2xl border-[2.5px] [backface-visibility:hidden] [transform:rotateY(180deg)] ${
+                        isMatched ? "border-mint bg-[#E6F7F5]" : "border-navy bg-[#FFF8EC]"
                       }`}
                     >
                       {card.item.image_url ? (
@@ -144,7 +147,7 @@ export function MemoryGame({ title, config }: { title: string; config: MemoryCon
                           {card.item.emoji}
                         </span>
                       )}
-                      <span className="px-1 text-center text-xs font-bold sm:text-sm">{card.item.name}</span>
+                      <span className="px-1 text-center font-display text-sm font-semibold uppercase sm:text-base">{card.item.name}</span>
                     </div>
                   </motion.div>
                 </button>

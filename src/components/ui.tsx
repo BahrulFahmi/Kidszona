@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { forwardRef } from "react";
-import { X } from "lucide-react";
+import { FileText, X } from "lucide-react";
+import { GuardedLink } from "@/lib/confirm";
+import { isPdf, useImageUrl } from "@/lib/media";
 import { play } from "@/lib/sound";
 
 /* ───────── Tombol ───────── */
@@ -11,11 +13,11 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "accent";
 type Size = "sm" | "md" | "lg";
 
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-tangerine text-white hover:bg-tangerine-600 shadow-sm",
-  accent: "bg-turquoise text-white hover:brightness-95 shadow-sm",
-  secondary: "bg-white text-navy border border-line hover:bg-mist",
+  primary: "btn-primary-grad text-white hover:brightness-105",
+  accent: "bg-gradient-to-b from-[#3DD6C8] to-turquoise text-white shadow-[0_6px_16px_-6px_rgba(46,196,182,.7),inset_0_1px_0_rgba(255,255,255,.35)] hover:brightness-105",
+  secondary: "bg-white text-navy border border-line shadow-[0_1px_2px_rgba(29,53,87,.06),0_4px_12px_-6px_rgba(29,53,87,.18)] hover:bg-mist",
   ghost: "text-navy hover:bg-mist",
-  danger: "bg-white text-red-600 border border-red-200 hover:bg-red-50",
+  danger: "bg-white text-red-600 border border-red-200 shadow-sm hover:bg-red-50",
 };
 const SIZE: Record<Size, string> = {
   sm: "h-8 px-3 text-sm gap-1.5 rounded-lg",
@@ -96,7 +98,7 @@ export function Panel({ title, description, actions, children, className = "" }:
   className?: string;
 }) {
   return (
-    <section className={`rounded-2xl border border-line bg-white p-5 ${className}`}>
+    <section className={`surface rounded-2xl p-5 ${className}`}>
       {(title || actions) && (
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
@@ -134,8 +136,8 @@ export function Modal({ open, onClose, title, children, width = "max-w-lg" }: {
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy/40 p-4 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal aria-label={title} className={`w-full ${width} rounded-2xl bg-white shadow-xl`}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy/45 p-4 backdrop-blur-[2px] sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal aria-label={title} className={`w-full ${width} animate-[pop_.18s_ease-out] rounded-3xl bg-white shadow-2xl ring-1 ring-black/5`}>
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
           <h2 className="font-display text-lg font-semibold">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Tutup" className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg hover:bg-mist">
@@ -148,8 +150,9 @@ export function Modal({ open, onClose, title, children, width = "max-w-lg" }: {
   );
 }
 
-/** Gambar mini: URL gambar/data-URL atau emoji */
+/** Gambar mini: URL gambar/data-URL, PDF (halaman pertama), atau emoji */
 export function Thumb({ src, className = "", alt = "" }: { src: string; className?: string; alt?: string }) {
+  if (isPdf(src)) return <PdfThumb src={src} className={className} alt={alt} />;
   if (/^(https?:|data:|\/)/.test(src)) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={src} alt={alt} className={`object-contain ${className}`} draggable={false} />;
@@ -161,10 +164,23 @@ export function Thumb({ src, className = "", alt = "" }: { src: string; classNam
   );
 }
 
+function PdfThumb({ src, className, alt }: { src: string; className: string; alt: string }) {
+  const { url, error } = useImageUrl(src, 480);
+  if (!url) {
+    return (
+      <span aria-hidden className={`grid place-items-center text-muted ${className}`}>
+        {error ? <FileText size={28} /> : <Spinner />}
+      </span>
+    );
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={url} alt={alt} className={`object-contain ${className}`} draggable={false} />;
+}
+
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <Link href="/" className="flex items-center gap-2.5">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-tangerine to-berry text-lg text-white shadow-sm" aria-hidden>
+    <GuardedLink href="/" className="flex items-center gap-2.5">
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-tangerine to-berry text-lg text-white shadow-[0_6px_14px_-4px_rgba(255,93,143,.6),inset_0_1px_0_rgba(255,255,255,.4)]" aria-hidden>
         ✦
       </span>
       {!compact && (
@@ -172,7 +188,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
           Dunia Main<span className="text-tangerine"> & </span>Kreasi
         </span>
       )}
-    </Link>
+    </GuardedLink>
   );
 }
 

@@ -1,4 +1,4 @@
-export type Engine = "drawing" | "coloring" | "writing" | "memory" | "puzzle";
+export type Engine = "drawing" | "coloring" | "writing" | "memory" | "puzzle" | "story" | "flashcard";
 export type AgeGroup = "3-5" | "6-9" | "all";
 export type Role = "parent" | "admin";
 export type Plan = "free" | "premium";
@@ -9,6 +9,8 @@ export const ENGINE_LABEL: Record<Engine, string> = {
   writing: "Menulis (menebalkan)",
   memory: "Game memori",
   puzzle: "Puzzle",
+  story: "Cerita bergambar (dibacakan)",
+  flashcard: "Mengenal (kartu + tebak)",
 };
 
 export interface CategoryRow {
@@ -18,6 +20,16 @@ export interface CategoryRow {
   icon: string;
   engine: Engine;
   color: string;
+  sort_order: number;
+  is_active: boolean;
+}
+
+/** Sub kategori di dalam kategori menu, mis. Mewarnai → Kebun Binatang */
+export interface Subcategory {
+  id: string;
+  category: string;
+  name: string;
+  emoji: string;
   sort_order: number;
   is_active: boolean;
 }
@@ -37,7 +49,7 @@ export interface DrawingConfig {
   template_url?: string;
 }
 export interface ColoringConfig {
-  /** Gambar garis (line-art) transparan, SVG/PNG */
+  /** Gambar garis: SVG/PNG/JPG atau PDF (latar putih otomatis dibuat transparan) */
   svg_url: string;
   default_palette?: string[];
 }
@@ -55,17 +67,43 @@ export interface MemoryConfig {
   levels?: number[];
 }
 export interface PuzzleConfig {
+  /** Gambar atau PDF (halaman pertama); dipotong otomatis */
   image_url: string;
-  grid_size: 2 | 3;
+  grid_size: 2 | 3 | 4;
   win_audio_url?: string;
 }
-export type ActivityConfig = DrawingConfig | ColoringConfig | WritingConfig | MemoryConfig | PuzzleConfig;
+export interface StoryPage {
+  /** Ilustrasi: URL gambar atau emoji (boleh beberapa emoji, mis. "🐰🥕") */
+  image: string;
+  text: string;
+  /** Warna latar halaman */
+  bg?: string;
+}
+export interface StoryConfig {
+  pages: StoryPage[];
+  /** Pesan moral di halaman akhir */
+  moral?: string;
+}
+export interface FlashItem {
+  emoji?: string;
+  image_url?: string;
+  name: string;
+  /** Fakta singkat, mis. "Kucing suka tidur siang." */
+  fact?: string;
+  /** Bunyi/ciri yang dibacakan, mis. "Meong meong!" */
+  sound?: string;
+}
+export interface FlashcardConfig {
+  items: FlashItem[];
+}
+export type ActivityConfig = DrawingConfig | ColoringConfig | WritingConfig | MemoryConfig | PuzzleConfig | StoryConfig | FlashcardConfig;
 
 /** Kartu konten (tanpa config) — tampil di grid */
 export interface ActivityCard {
   id: string;
   title: string;
   category: string;
+  subcategory_id: string | null;
   theme_slug: string | null;
   age_group: AgeGroup;
   thumbnail_url: string;

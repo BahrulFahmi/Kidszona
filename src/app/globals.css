@@ -24,6 +24,140 @@ body {
   color: var(--color-navy);
 }
 
+/* Latar krem hangat dengan awan lembut */
+body {
+  background:
+    radial-gradient(520px 260px at 6% 4%, #fff0d9 0%, transparent 70%),
+    radial-gradient(520px 300px at 96% 10%, #fde9d2 0%, transparent 70%),
+    radial-gradient(700px 360px at 50% 110%, #e9f6f3 0%, transparent 70%),
+    #fff8ec;
+  background-attachment: fixed;
+}
+
+/* ───── Gaya "stiker": garis navy tebal + bayangan padat ───── */
+.chunk {
+  background: #fff;
+  border: 2.5px solid var(--color-navy);
+  box-shadow: 0 5px 0 #d6dfeb;
+}
+.chunk-soft {
+  background: #fff;
+  border: 2px solid #c9d5e4;
+  box-shadow: 0 4px 0 #e3eaf3;
+}
+
+/* Tombol 3D: tepi bawah tebal, turun saat ditekan */
+.btn3d {
+  border: 2.5px solid var(--color-navy);
+  box-shadow: 0 4px 0 var(--color-navy);
+  font-family: var(--font-display);
+  font-weight: 600;
+  transition:
+    transform 90ms ease,
+    box-shadow 90ms ease,
+    filter 120ms ease;
+}
+.btn3d:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 var(--color-navy);
+}
+.btn3d:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--color-navy);
+}
+.btn-teal {
+  background: #2ec4b6;
+  color: #fff;
+}
+.btn-sun {
+  background: #ffd166;
+  color: var(--color-navy);
+}
+.btn-orange {
+  background: #ff8a3d;
+  color: #fff;
+}
+.btn-pink {
+  background: #ff5d8f;
+  color: #fff;
+}
+.btn-white {
+  background: #fff;
+  color: var(--color-navy);
+}
+.text-stroke {
+  -webkit-text-stroke: 1.5px var(--color-navy);
+  paint-order: stroke fill;
+}
+
+/* Permukaan kartu: tepi halus + bayangan berlapis */
+.surface {
+  background: #fff;
+  border: 1px solid rgb(29 53 87 / 0.07);
+  box-shadow:
+    0 1px 2px rgb(29 53 87 / 0.04),
+    0 8px 24px -12px rgb(29 53 87 / 0.14);
+}
+
+/* Tombol utama: gradien jingga dengan sorot atas */
+.btn-primary-grad {
+  background: linear-gradient(180deg, #ff9d57 0%, #ff8a3d 45%, #f0701f 100%);
+  box-shadow:
+    0 8px 18px -8px rgb(240 112 31 / 0.75),
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 -2px 0 rgb(0 0 0 / 0.06);
+}
+
+/* Kilau saat kursor di atas kartu */
+.shine {
+  position: relative;
+  isolation: isolate;
+}
+.shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.45) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 700ms ease;
+}
+.shine:hover::after {
+  transform: translateX(120%);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes floaty {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--rot, 0deg));
+  }
+  50% {
+    transform: translateY(-8px) rotate(var(--rot, 0deg));
+  }
+}
+.floaty {
+  animation: floaty 5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .floaty,
+  .shine::after {
+    animation: none;
+    transition: none;
+  }
+}
+
 body {
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
@@ -42,8 +176,10 @@ body {
     box-shadow 160ms ease;
 }
 .card-lift:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 24px -12px rgb(29 53 87 / 0.25);
+  transform: translateY(-4px);
+  box-shadow:
+    0 2px 4px rgb(29 53 87 / 0.05),
+    0 18px 32px -14px rgb(29 53 87 / 0.35);
 }
 
 input[type="range"].slider {

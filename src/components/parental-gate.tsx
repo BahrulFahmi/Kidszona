@@ -54,7 +54,7 @@ export function ParentalGate({ onPass, title = "Khusus orang tua", description }
   };
 
   return (
-    <div className="mx-auto w-full max-w-sm rounded-2xl border border-line bg-white p-6 text-center shadow-sm">
+    <div className="mx-auto w-full max-w-sm surface rounded-2xl p-6 text-center shadow-sm">
       <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-mist text-navy">
         <Lock size={22} />
       </span>

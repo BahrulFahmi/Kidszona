@@ -10,6 +10,7 @@ let muted = false;
 
 export function setMuted(value: boolean) {
   muted = value;
+  if (value) stopScribble();
   if (value && typeof window !== "undefined") window.speechSynthesis?.cancel();
 }
 
@@ -84,7 +85,128 @@ export function speak(text: string) {
   synth.speak(u);
 }
 
+/**
+ * Bacakan teks dan laporkan kata yang sedang dibaca (untuk sorot kata).
+ * Mengembalikan fungsi untuk menghentikan.
+ */
+export function narrate(text: string, opts: { onWord?: (charIndex: number) => void; onEnd?: () => void; rate?: number } = {}) {
+  if (muted || typeof window === "undefined" || !window.speechSynthesis) {
+    opts.onEnd?.();
+    return () => {};
+  }
+  const synth = window.speechSynthesis;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "id-ID";
+  u.rate = opts.rate ?? 0.85;
+  u.pitch = 1.15;
+  const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith("id"));
+  if (voice) u.voice = voice;
+  let stopped = false;
+  u.onboundary = (e) => {
+    if (!stopped && e.name !== "sentence") opts.onWord?.(e.charIndex);
+  };
+  u.onend = () => {
+    if (!stopped) opts.onEnd?.();
+  };
+  synth.speak(u);
+  return () => {
+    stopped = true;
+    synth.cancel();
+  };
+}
+
+export function stopSpeaking() {
+  if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+}
+
 export function playUrl(url: string | undefined) {
   if (muted || !url || typeof window === "undefined") return;
   void new Audio(url).play().catch(() => {});
+}
+
+/* ───────────────────────── Suara coretan ───────────────────────── */
+
+export type ScribbleKind = "pencil" | "crayon" | "marker" | "brush" | "eraser";
+
+/** Karakter suara tiap alat: pita frekuensi derau + kekasaran */
+const SCRIBBLE: Record<ScribbleKind, { type: BiquadFilterType; freq: number; q: number; gain: number; grit: number }> = {
+  pencil: { type: "bandpass", freq: 3800, q: 1.4, gain: 0.5, grit: 0.25 }, // gesekan grafit, tipis & tajam
+  crayon: { type: "bandpass", freq: 1700, q: 0.9, gain: 0.65, grit: 0.7 }, // kasar, bergerigi
+  marker: { type: "bandpass", freq: 1100, q: 2.2, gain: 0.45, grit: 0.1 }, // licin, sedikit berdecit
+  brush: { type: "lowpass", freq: 900, q: 0.7, gain: 0.55, grit: 0.05 }, // sapuan lembut
+  eraser: { type: "bandpass", freq: 520, q: 1.1, gain: 0.7, grit: 0.45 }, // gosokan karet
+};
+
+let noiseBuf: AudioBuffer | null = null;
+function noise(ac: AudioContext) {
+  if (!noiseBuf) {
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuf;
+}
+
+let scribble: { src: AudioBufferSourceNode; gain: GainNode; grit: GainNode; lfo: OscillatorNode; peak: number; last: number } | null = null;
+
+/** Mulai suara coretan saat jari/pena menyentuh kanvas */
+export function startScribble(kind: ScribbleKind) {
+  stopScribble();
+  if (muted) return;
+  const ac = audio();
+  if (!ac) return;
+  const cfg = SCRIBBLE[kind];
+  const src = ac.createBufferSource();
+  src.buffer = noise(ac);
+  src.loop = true;
+  src.playbackRate.value = 0.9 + Math.random() * 0.2;
+
+  const filter = ac.createBiquadFilter();
+  filter.type = cfg.type;
+  filter.frequency.value = cfg.freq;
+  filter.Q.value = cfg.q;
+
+  // Kekasaran: modulasi amplitudo cepat supaya terdengar seperti tekstur kertas
+  const grit = ac.createGain();
+  grit.gain.value = 1 - cfg.grit / 2;
+  const lfo = ac.createOscillator();
+  lfo.type = "square";
+  lfo.frequency.value = 28 + Math.random() * 14;
+  const lfoDepth = ac.createGain();
+  lfoDepth.gain.value = cfg.grit / 2;
+  lfo.connect(lfoDepth).connect(grit.gain);
+
+  const gain = ac.createGain();
+  gain.gain.value = 0.0001;
+  src.connect(filter).connect(grit).connect(gain).connect(ac.destination);
+  src.start();
+  lfo.start();
+  scribble = { src, gain, grit, lfo, peak: cfg.gain * 0.22, last: 0 };
+}
+
+/** Perbarui volume mengikuti kecepatan goresan (px layar per ms) */
+export function moveScribble(speed: number) {
+  const ac = ctx;
+  if (!scribble || !ac) return;
+  const level = scribble.peak * Math.min(1, Math.max(0.15, speed / 1.2));
+  scribble.gain.gain.setTargetAtTime(level, ac.currentTime, 0.03);
+  scribble.last = ac.currentTime;
+}
+
+/** Diam sebentar saat pena berhenti bergerak tanpa diangkat */
+export function idleScribble() {
+  const ac = ctx;
+  if (!scribble || !ac) return;
+  scribble.gain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05);
+}
+
+export function stopScribble() {
+  const ac = ctx;
+  if (!scribble || !ac) return;
+  const s = scribble;
+  scribble = null;
+  s.gain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.04);
+  s.src.stop(ac.currentTime + 0.2);
+  s.lfo.stop(ac.currentTime + 0.2);
 }

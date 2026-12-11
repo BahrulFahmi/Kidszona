@@ -1,5 +1,10 @@
 import {
+  Apple,
+  BookHeart,
   BookOpen,
+  Bus,
+  Leaf,
+  PawPrint,
   Brush,
   Calculator,
   Gamepad2,
@@ -28,6 +33,11 @@ export const CATEGORY_ICONS: Record<string, LucideIcon> = {
   Gamepad2,
   Star,
   Sparkles,
+  BookHeart,
+  PawPrint,
+  Apple,
+  Leaf,
+  Bus,
 };
 
 export function CategoryIcon({ name, size = 18, className }: { name: string; size?: number; className?: string }) {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImagePlus, Loader2 } from "lucide-react";
+import { FileText, ImagePlus, Loader2 } from "lucide-react";
+import { isPdf } from "@/lib/media";
 import { repo } from "@/lib/repo";
 import { Thumb, inputCls } from "../ui";
 
@@ -86,13 +87,18 @@ export function AssetInput({
 
   return (
     <div className="flex items-start gap-3">
-      <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-mist text-3xl">
+      <div className="relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-mist text-3xl shadow-[inset_0_2px_6px_rgba(29,53,87,.08)]">
         {value ? <Thumb src={value} className="h-full w-full p-1" /> : <ImagePlus size={20} className="text-muted" />}
+        {isPdf(value) && (
+          <span className="absolute bottom-0.5 left-0.5 inline-flex items-center gap-0.5 rounded bg-red-600 px-1 text-[9px] font-extrabold text-white">
+            <FileText size={9} /> PDF
+          </span>
+        )}
       </div>
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex gap-2">
           <input
-            value={value.startsWith("data:") ? "(file terunggah)" : value}
+            value={value.startsWith("data:") ? (isPdf(value) ? "(PDF terunggah)" : "(file terunggah)") : value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={allowEmoji ? "URL gambar atau emoji" : "https://… atau unggah file"}
             className={inputCls}

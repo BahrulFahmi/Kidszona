@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Crown, Star, Timer, Trophy } from "lucide-react";
+import { Check, Crown, LogOut, Shield, Star, Timer, Trophy } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { GuardedLink, useConfirm } from "@/lib/confirm";
 import { PLANS } from "@/lib/plans";
 import { repo } from "@/lib/repo";
 import { useSettings, type Settings } from "@/lib/settings";
@@ -54,7 +55,8 @@ function Segmented<T extends string | number>({ options, value, onChange }: { op
 }
 
 function ParentDashboard() {
-  const { profile, refresh } = useAuth();
+  const { profile, refresh, signOut } = useAuth();
+  const { confirmSignOut } = useConfirm();
   const s = useSettings();
   const [name, setName] = useState(profile?.full_name ?? "");
   const [saved, setSaved] = useState(false);
@@ -63,9 +65,19 @@ function ParentDashboard() {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5 p-4 sm:p-6">
-      <div>
-        <h1 className="font-display text-2xl font-semibold">Panel Orang Tua</h1>
-        <p className="text-sm text-muted">Atur pengalaman bermain anak, waktu layar, dan langganan.</p>
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="mr-auto">
+          <h1 className="font-display text-2xl font-semibold">Panel Orang Tua</h1>
+          <p className="text-sm text-muted">Atur pengalaman bermain anak, waktu layar, dan langganan.</p>
+        </div>
+        {profile.role === "admin" && (
+          <GuardedLink href="/admin" className="btn3d btn-white inline-flex h-11 items-center gap-2 rounded-2xl px-4 text-[15px]">
+            <Shield size={17} /> Panel Admin
+          </GuardedLink>
+        )}
+        <button type="button" onClick={() => void confirmSignOut(signOut)} className="btn3d btn-white inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl px-4 text-[15px] text-red-600">
+          <LogOut size={17} /> Keluar akun
+        </button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -181,7 +193,7 @@ function ParentDashboard() {
 
 function Stat({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: React.ReactNode; tone: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4">
+    <div className="flex items-center gap-3 surface rounded-2xl p-4">
       <span className="grid h-10 w-10 place-items-center rounded-xl text-navy" style={{ background: `${tone}33` }}>
         {icon}
       </span>

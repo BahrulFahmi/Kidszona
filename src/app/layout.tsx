@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fredoka, Nunito } from "next/font/google";
 import { AuthProvider } from "@/lib/auth";
+import { ConfirmProvider } from "@/lib/confirm";
 import { SettingsProvider } from "@/lib/settings";
 import { SwRegister } from "@/components/sw-register";
 import "./globals.css";
@@ -25,7 +26,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="id" className={`${nunito.variable} ${fredoka.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <AuthProvider>
-          <SettingsProvider>{children}</SettingsProvider>
+          <SettingsProvider>
+            <ConfirmProvider>{children}</ConfirmProvider>
+          </SettingsProvider>
         </AuthProvider>
         <SwRegister />
       </body>

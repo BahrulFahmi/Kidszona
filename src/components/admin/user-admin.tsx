@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { useConfirm } from "@/lib/confirm";
 import { repo, type UserPatch } from "@/lib/repo";
 import type { Plan, Profile, Role } from "@/lib/types";
 import { Avatar } from "../app-shell";
@@ -17,19 +18,25 @@ export function UserAdmin() {
   const { profile: me, refresh } = useAuth();
   const [q, setQ] = useState("");
   const [saving, setSaving] = useState<string | null>(null);
+  const { confirm, notify } = useConfirm();
 
   if (error) return <p className="text-sm text-red-600">{error}</p>;
   if (!data) return <Spinner />;
 
   const patch = async (u: Profile, p: UserPatch) => {
-    if (p.role === "parent" && u.id === me?.id && !confirm("Cabut hak admin dari akun Anda sendiri? Anda akan kehilangan akses panel ini.")) return;
+    if (
+      p.role === "parent" &&
+      u.id === me?.id &&
+      !(await confirm({ title: "Cabut hak admin Anda sendiri?", message: "Anda akan langsung kehilangan akses ke Panel Admin.", confirmLabel: "Cabut", tone: "danger" }))
+    )
+      return;
     setSaving(u.id);
     try {
       await repo.updateUser(u.id, p);
       reload();
       if (u.id === me?.id) await refresh();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Gagal menyimpan");
+      await notify("Gagal menyimpan", e instanceof Error ? e.message : undefined);
     } finally {
       setSaving(null);
     }
@@ -44,7 +51,7 @@ export function UserAdmin() {
         <Search size={16} className="absolute left-3 top-3 text-muted" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama atau email…" className={`${inputCls} pl-9`} />
       </div>
-      <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+      <div className="overflow-x-auto surface rounded-2xl">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="border-b border-line bg-mist/60 text-left text-xs font-extrabold uppercase tracking-wider text-muted">
             <tr>

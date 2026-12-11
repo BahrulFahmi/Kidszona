@@ -1,13 +1,14 @@
 "use client";
 
-import { getSupabase, supabaseConfigured } from "./supabase/client";
-import { SAMPLE_ACTIVITIES, SAMPLE_CATEGORIES, SAMPLE_THEMES } from "./sample-data";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, getSupabase, supabaseConfigured } from "./supabase/client";
+import { EXTRA_ACTIVITIES, EXTRA_CATEGORIES, EXTRA_SUBCATEGORIES, SAMPLE_ACTIVITIES, SAMPLE_CATEGORIES, SAMPLE_SUBCATEGORIES, SAMPLE_THEMES } from "./sample-data";
 import {
   isPremiumProfile,
   type Activity,
   type ActivityCard,
   type CategoryRow,
   type Profile,
+  type Subcategory,
   type Theme,
 } from "./types";
 
@@ -30,6 +31,7 @@ export interface Repo {
   updateMyName(name: string): Promise<void>;
 
   listCategories(includeInactive?: boolean): Promise<CategoryRow[]>;
+  listSubcategories(includeInactive?: boolean): Promise<Subcategory[]>;
   listThemes(includeScheduled?: boolean): Promise<Theme[]>;
   listCards(): Promise<ActivityCard[]>;
   getActivity(id: string): Promise<Activity | null>;
@@ -39,6 +41,8 @@ export interface Repo {
   deleteActivity(id: string): Promise<void>;
   saveCategory(c: CategoryRow, originalSlug?: string): Promise<void>;
   deleteCategory(slug: string): Promise<void>;
+  saveSubcategory(s: Omit<Subcategory, "id"> & { id?: string }): Promise<void>;
+  deleteSubcategory(id: string): Promise<void>;
   saveTheme(t: Theme, originalSlug?: string): Promise<void>;
   deleteTheme(slug: string): Promise<void>;
   uploadFile(file: File, folder: string): Promise<string>;
@@ -48,11 +52,59 @@ export interface Repo {
 
 const byPublishDesc = (a: { publish_at: string }, b: { publish_at: string }) =>
   Date.parse(b.publish_at) - Date.parse(a.publish_at);
-const bySort = (a: CategoryRow, b: CategoryRow) => a.sort_order - b.sort_order || a.name.localeCompare(b.name);
+const bySort = (a: { sort_order: number; name: string }, b: { sort_order: number; name: string }) =>
+  a.sort_order - b.sort_order || a.name.localeCompare(b.name);
 
-function check<T>(res: { data: T; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
+type DbError = { message: string; code?: string; details?: string | null } | null;
+
+/** Ubah error database menjadi pesan yang dipahami admin */
+function friendly(err: NonNullable<DbError>): string {
+  switch (err.code) {
+    case "23503":
+      return "Data ini masih dipakai data lain. Pindahkan atau hapus konten terkait terlebih dahulu.";
+    case "23505":
+      return "Nama atau slug tersebut sudah dipakai. Gunakan nama lain.";
+    case "23514":
+      return "Isian tidak valid untuk kolom ini.";
+    case "42501":
+      return "Akses ditolak. Hanya admin yang dapat melakukan ini.";
+    case "22P02":
+      return "Format data tidak valid.";
+    case "PGRST116":
+      return "Data tidak ditemukan.";
+  }
+  if (/row-level security/i.test(err.message)) return "Akses ditolak. Hanya admin yang dapat melakukan ini.";
+  if (/JWT|session/i.test(err.message)) return "Sesi berakhir. Silakan masuk lagi.";
+  if (/Failed to fetch|NetworkError/i.test(err.message)) return "Tidak dapat terhubung ke server. Periksa koneksi internet.";
+  return err.message;
+}
+
+function check<T>(res: { data: T; error: DbError }): T {
+  if (res.error) throw new Error(friendly(res.error));
   return res.data;
+}
+
+/**
+ * Ubah/hapus yang ditolak RLS tidak menghasilkan error, hanya 0 baris.
+ * Minta baris kembali (.select()) lalu pastikan ada yang berubah.
+ */
+function changed(res: { data: unknown[] | null; error: DbError }, what = "Data") {
+  const rows = check(res);
+  if (!rows?.length) throw new Error(`${what} tidak ditemukan atau Anda tidak punya akses untuk mengubahnya.`);
+}
+
+/** Path file di bucket "content" dari URL publik Supabase */
+function storagePath(url: unknown): string | null {
+  if (typeof url !== "string") return null;
+  const m = url.match(/\/storage\/v1\/object\/public\/content\/(.+)$/);
+  return m ? decodeURIComponent(m[1].split("?")[0]) : null;
+}
+
+function collectUrls(v: unknown, out: string[] = []): string[] {
+  if (typeof v === "string") out.push(v);
+  else if (Array.isArray(v)) v.forEach((x) => collectUrls(x, out));
+  else if (v && typeof v === "object") Object.values(v).forEach((x) => collectUrls(x, out));
+  return out;
 }
 
 /* ───────────────────────── Supabase ───────────────────────── */
@@ -84,6 +136,19 @@ const supabaseRepo: Repo = {
   },
 
   async signInWithGoogle(next) {
+    // Cek dulu apakah provider Google sudah diaktifkan; jika belum, Supabase hanya menampilkan halaman error JSON
+    try {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY } });
+      if (res.ok) {
+        const settings = (await res.json()) as { external?: Record<string, boolean> };
+        if (settings.external && !settings.external.google) {
+          throw new Error("Masuk dengan Google belum diaktifkan. Gunakan email dan kata sandi, atau hubungi admin.");
+        }
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith("Masuk dengan Google")) throw e;
+      /* gagal cek: lanjutkan saja */
+    }
     const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
     const { error } = await getSupabase().auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
     if (error) throw new Error(error.message);
@@ -112,13 +177,19 @@ const supabaseRepo: Repo = {
     const db = getSupabase();
     const { data } = await db.auth.getUser();
     if (!data.user) return;
-    check(await db.from("profiles").update({ full_name: name }).eq("id", data.user.id));
+    changed(await db.from("profiles").update({ full_name: name }).eq("id", data.user.id).select("id"), "Profil");
   },
 
   async listCategories(includeInactive = false) {
     let q = getSupabase().from("playground_categories").select("*").order("sort_order");
     if (!includeInactive) q = q.eq("is_active", true);
     return (check(await q) as CategoryRow[]).sort(bySort);
+  },
+
+  async listSubcategories(includeInactive = false) {
+    let q = getSupabase().from("playground_subcategories").select("id, category, name, emoji, sort_order, is_active");
+    if (!includeInactive) q = q.eq("is_active", true);
+    return (check(await q) as Subcategory[]).sort(bySort);
   },
 
   async listThemes(includeScheduled = false) {
@@ -150,37 +221,72 @@ const supabaseRepo: Repo = {
   async saveActivity(a) {
     const { id, ...row } = a;
     const db = getSupabase().from("playground_activities");
-    check(id ? await db.update(row).eq("id", id) : await db.insert(row));
+    if (id) changed(await db.update(row).eq("id", id).select("id"), "Konten");
+    else check(await db.insert(row));
   },
 
   async deleteActivity(id) {
-    check(await getSupabase().from("playground_activities").delete().eq("id", id));
+    const db = getSupabase();
+    const res = await db.from("playground_activities").delete().eq("id", id).select("thumbnail_url, printable_pdf_url, config");
+    changed(res, "Konten");
+    // Bersihkan file milik konten ini dari storage (gagal di sini tidak membatalkan penghapusan)
+    const row = res.data![0];
+    const paths = Array.from(new Set(collectUrls(row).map(storagePath).filter((p): p is string => !!p)));
+    if (paths.length) {
+      // Jangan hapus file yang masih dipakai konten lain
+      const { data: others } = await db.from("playground_activities").select("thumbnail_url, printable_pdf_url, config");
+      const used = new Set(collectUrls(others ?? []).map(storagePath));
+      const orphan = paths.filter((p) => !used.has(p));
+      if (orphan.length) await db.storage.from("content").remove(orphan);
+    }
   },
 
   async saveCategory(c, originalSlug) {
     const db = getSupabase().from("playground_categories");
-    check(originalSlug ? await db.update(c).eq("slug", originalSlug) : await db.insert(c));
+    const row = { slug: c.slug, name: c.name, icon: c.icon, engine: c.engine, color: c.color, sort_order: c.sort_order, is_active: c.is_active };
+    if (originalSlug) changed(await db.update(row).eq("slug", originalSlug).select("slug"), "Kategori");
+    else check(await db.insert(row));
   },
 
   async deleteCategory(slug) {
-    check(await getSupabase().from("playground_categories").delete().eq("slug", slug));
+    const db = getSupabase();
+    const { count } = await db.from("playground_activities").select("id", { count: "exact", head: true }).eq("category", slug);
+    if (count) throw new Error(`Kategori masih berisi ${count} konten. Pindahkan atau hapus kontennya terlebih dahulu.`);
+    changed(await db.from("playground_categories").delete().eq("slug", slug).select("slug"), "Kategori");
+  },
+
+  async saveSubcategory(s) {
+    const { id, ...row } = s;
+    const db = getSupabase().from("playground_subcategories");
+    if (id) changed(await db.update(row).eq("id", id).select("id"), "Sub kategori");
+    else check(await db.insert(row));
+  },
+
+  async deleteSubcategory(id) {
+    changed(await getSupabase().from("playground_subcategories").delete().eq("id", id).select("id"), "Sub kategori");
   },
 
   async saveTheme(t, originalSlug) {
     const db = getSupabase().from("playground_themes");
-    check(originalSlug ? await db.update(t).eq("slug", originalSlug) : await db.insert(t));
+    const row = { slug: t.slug, title: t.title, tagline: t.tagline, emoji: t.emoji, color: t.color, publish_at: t.publish_at };
+    if (originalSlug) changed(await db.update(row).eq("slug", originalSlug).select("slug"), "Tema");
+    else check(await db.insert(row));
   },
 
   async deleteTheme(slug) {
-    check(await getSupabase().from("playground_themes").delete().eq("slug", slug));
+    changed(await getSupabase().from("playground_themes").delete().eq("slug", slug).select("slug"), "Tema");
   },
 
   async uploadFile(file, folder) {
     const db = getSupabase();
     const ext = file.name.split(".").pop()?.toLowerCase() ?? "bin";
     const path = `${folder}/${crypto.randomUUID()}.${ext}`;
-    const { error } = await db.storage.from("content").upload(path, file, { contentType: file.type, upsert: false });
-    if (error) throw new Error(error.message);
+    const { error } = await db.storage.from("content").upload(path, file, { contentType: file.type || undefined, upsert: false });
+    if (error) {
+      if (/row-level security|Unauthorized|403/i.test(error.message)) throw new Error("Unggah ditolak. Hanya admin yang dapat mengunggah file.");
+      if (/exceeded|too large|413/i.test(error.message)) throw new Error("File terlalu besar untuk diunggah.");
+      throw new Error(error.message);
+    }
     return db.storage.from("content").getPublicUrl(path).data.publicUrl;
   },
 
@@ -189,7 +295,7 @@ const supabaseRepo: Repo = {
   },
 
   async updateUser(id, patch) {
-    check(await getSupabase().from("profiles").update(patch).eq("id", id));
+    changed(await getSupabase().from("profiles").update(patch).eq("id", id).select("id"), "Pengguna");
   },
 };
 
@@ -197,6 +303,7 @@ const supabaseRepo: Repo = {
 
 interface DemoDB {
   categories: CategoryRow[];
+  subcategories?: Subcategory[];
   themes: Theme[];
   activities: Activity[];
   users: Profile[];
@@ -209,14 +316,25 @@ const demoListeners = new Set<() => void>();
 function demoLoad(): DemoDB {
   try {
     const raw = localStorage.getItem(DEMO_KEY);
-    if (raw) return JSON.parse(raw) as DemoDB;
+    if (raw) {
+      const db = JSON.parse(raw) as DemoDB;
+      // Data demo lama: tambahkan kategori Cerita & Mengenal sekali saja
+      if (!db.categories.some((c) => c.slug === "cerita")) {
+        db.categories.push(...EXTRA_CATEGORIES);
+        db.subcategories = [...(db.subcategories ?? SAMPLE_SUBCATEGORIES), ...EXTRA_SUBCATEGORIES];
+        db.activities.push(...EXTRA_ACTIVITIES);
+        demoSave(db);
+      }
+      return db;
+    }
   } catch {
     /* data rusak: mulai ulang */
   }
   const db: DemoDB = {
-    categories: SAMPLE_CATEGORIES,
+    categories: [...SAMPLE_CATEGORIES, ...EXTRA_CATEGORIES],
+    subcategories: [...SAMPLE_SUBCATEGORIES, ...EXTRA_SUBCATEGORIES],
     themes: SAMPLE_THEMES,
-    activities: SAMPLE_ACTIVITIES,
+    activities: [...SAMPLE_ACTIVITIES, ...EXTRA_ACTIVITIES],
     users: [
       { id: "demo-admin", email: "admin@demo.local", full_name: "Admin Demo", avatar_url: null, role: "admin", plan: "premium", premium_until: null, created_at: "2026-11-01T00:00:00Z" },
       { id: "demo-parent", email: "orangtua@demo.local", full_name: "Bunda Demo", avatar_url: null, role: "parent", plan: "free", premium_until: null, created_at: "2026-11-02T00:00:00Z" },
@@ -290,6 +408,9 @@ const demoRepo: Repo = {
   async listCategories(includeInactive = false) {
     return demoLoad().categories.filter((c) => includeInactive || c.is_active).sort(bySort);
   },
+  async listSubcategories(includeInactive = false) {
+    return (demoLoad().subcategories ?? SAMPLE_SUBCATEGORIES).filter((s) => includeInactive || s.is_active).sort(bySort);
+  },
   async listThemes(includeScheduled = false) {
     const now = Date.now();
     return demoLoad().themes.filter((t) => includeScheduled || Date.parse(t.publish_at) <= now).sort(byPublishDesc);
@@ -299,8 +420,8 @@ const demoRepo: Repo = {
     return demoLoad()
       .activities.filter((a) => Date.parse(a.publish_at) <= now)
       .sort(byPublishDesc)
-      .map(({ id, title, category, theme_slug, age_group, thumbnail_url, is_premium, publish_at }) => ({
-        id, title, category, theme_slug, age_group, thumbnail_url, is_premium, publish_at,
+      .map(({ id, title, category, subcategory_id, theme_slug, age_group, thumbnail_url, is_premium, publish_at }) => ({
+        id, title, category, subcategory_id: subcategory_id ?? null, theme_slug, age_group, thumbnail_url, is_premium, publish_at,
       }));
   },
   async getActivity(id) {
@@ -335,6 +456,7 @@ const demoRepo: Repo = {
       if (originalSlug) {
         db.categories = db.categories.map((x) => (x.slug === originalSlug ? c : x));
         db.activities.forEach((a) => a.category === originalSlug && (a.category = c.slug));
+        (db.subcategories ?? []).forEach((x) => x.category === originalSlug && (x.category = c.slug));
       } else {
         if (db.categories.some((x) => x.slug === c.slug)) throw new Error("Slug kategori sudah dipakai.");
         db.categories.push(c);
@@ -346,6 +468,24 @@ const demoRepo: Repo = {
       demoRequireAdmin(db);
       if (db.activities.some((a) => a.category === slug)) throw new Error("Kategori masih memiliki konten.");
       db.categories = db.categories.filter((x) => x.slug !== slug);
+      db.subcategories = (db.subcategories ?? []).filter((x) => x.category !== slug);
+    });
+  },
+  async saveSubcategory(s) {
+    demoMutate((db) => {
+      demoRequireAdmin(db);
+      const list = db.subcategories ?? [...SAMPLE_SUBCATEGORIES];
+      if (list.some((x) => x.category === s.category && x.name.toLowerCase() === s.name.toLowerCase() && x.id !== s.id)) {
+        throw new Error("Sub kategori dengan nama itu sudah ada.");
+      }
+      db.subcategories = s.id ? list.map((x) => (x.id === s.id ? ({ ...x, ...s } as Subcategory) : x)) : [...list, { ...s, id: crypto.randomUUID() }];
+    });
+  },
+  async deleteSubcategory(id) {
+    demoMutate((db) => {
+      demoRequireAdmin(db);
+      db.subcategories = (db.subcategories ?? SAMPLE_SUBCATEGORIES).filter((x) => x.id !== id);
+      db.activities.forEach((a) => a.subcategory_id === id && (a.subcategory_id = null));
     });
   },
   async saveTheme(t, originalSlug) {
@@ -368,7 +508,8 @@ const demoRepo: Repo = {
     });
   },
   async uploadFile(file) {
-    if (file.size > 1_500_000) throw new Error("Mode demo: file maksimal 1,5 MB.");
+    // Mode demo menyimpan file di localStorage (kuota ±5 MB per situs)
+    if (file.size > 2_000_000) throw new Error("Mode demo: file maksimal 2 MB. Hubungkan Supabase untuk file lebih besar.");
     return new Promise((resolve, reject) => {
       const r = new FileReader();
       r.onload = () => resolve(String(r.result));

@@ -86,7 +86,7 @@ export function AdminOverview() {
 
 function Stat({ href, icon, label, value, sub }: { href: string; icon: React.ReactNode; label: string; value: number; sub: string }) {
   return (
-    <Link href={href} className="card-lift rounded-2xl border border-line bg-white p-4">
+    <Link href={href} className="card-lift surface rounded-2xl p-4">
       <div className="flex items-center gap-2 text-muted">
         {icon}
         <span className="text-xs font-extrabold uppercase tracking-wider">{label}</span>

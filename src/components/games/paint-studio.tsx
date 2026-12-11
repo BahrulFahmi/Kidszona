@@ -4,23 +4,36 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Brush,
   Check,
+  CloudCheck,
   Download,
   Eraser,
+  FileDown,
+  Hand,
   Highlighter,
+  Loader2,
+  Maximize2,
+  Minus,
   PaintBucket,
   Pen,
   Pencil,
+  Plus,
   Printer,
   Redo2,
+  RotateCcw,
+  Save,
   Sticker,
   Trash2,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import { play, speak } from "@/lib/sound";
+import { useAuth } from "@/lib/auth";
+import { useLeaveGuard } from "@/lib/confirm";
+import { deleteDraft, getDraft, saveDraft } from "@/lib/drafts";
+import { downscale, rasterize } from "@/lib/media";
+import { idleScribble, moveScribble, play, speak, startScribble, stopScribble } from "@/lib/sound";
 import { Celebration } from "../celebration";
 
-type Tool = "pencil" | "marker" | "crayon" | "brush" | "bucket" | "eraser" | "sticker";
+type Tool = "pencil" | "marker" | "crayon" | "brush" | "bucket" | "eraser" | "sticker" | "hand";
 
 const TOOLS: { id: Tool; label: string; icon: LucideIcon; hint: string }[] = [
   { id: "pencil", label: "Pensil", icon: Pencil, hint: "Garis tipis & rapi" },
@@ -30,6 +43,7 @@ const TOOLS: { id: Tool; label: string; icon: LucideIcon; hint: string }[] = [
   { id: "bucket", label: "Ember cat", icon: PaintBucket, hint: "Isi satu bidang" },
   { id: "eraser", label: "Penghapus", icon: Eraser, hint: "Hapus warna" },
   { id: "sticker", label: "Stiker", icon: Sticker, hint: "Tempel stiker" },
+  { id: "hand", label: "Geser", icon: Hand, hint: "Geser kanvas saat diperbesar" },
 ];
 
 export const STUDIO_PALETTE = [
@@ -53,6 +67,11 @@ const STICKERS = [
 
 const MAX_HISTORY = 30;
 const LONG_SIDE = 1600;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 6;
+const AUTOSAVE_MS = 2500;
+
+type Pt = { x: number; y: number };
 
 function hexToRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
@@ -61,20 +80,30 @@ function hexToRgb(hex: string): [number, number, number] {
 
 /**
  * Studio lukis berbasis alat.
- * - mode "coloring": gambar garis berada di lapisan atas, anak mewarnai di lapisan bawah.
+ * - mode "coloring": gambar garis (gambar/PDF) di lapisan atas, anak mewarnai di lapisan bawah.
  * - mode "drawing": kanvas kosong atau dengan bingkai/template opsional.
+ * Kanvas bisa diperbesar (tombol, roda mouse, cubit dua jari) dan karya tersimpan otomatis sebagai draf.
  */
 export function PaintStudio({
+  activityId,
   title,
   mode,
   lineArtUrl,
   palette,
+  pdfUrl,
 }: {
+  activityId: string;
   title: string;
   mode: "coloring" | "drawing";
   lineArtUrl?: string;
   palette?: string[];
+  pdfUrl?: string | null;
 }) {
+  const { profile } = useAuth();
+  const userId = profile?.id ?? "anon";
+
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const paintRef = useRef<HTMLCanvasElement>(null);
   const lineRef = useRef<HTMLCanvasElement>(null);
   const wallMask = useRef<Uint8Array | null>(null);
@@ -91,7 +120,7 @@ export function PaintStudio({
   const redoStack = useRef<ImageData[]>([]);
   const [hist, setHist] = useState({ undo: 0, redo: 0 });
   const syncHist = () => setHist({ undo: undoStack.current.length, redo: redoStack.current.length });
-  const last = useRef<{ x: number; y: number } | null>(null);
+  const last = useRef<Pt | null>(null);
 
   const colors = palette?.length ? Array.from(new Set([...palette, ...STUDIO_PALETTE])) : STUDIO_PALETTE;
   const tools = mode === "coloring" ? TOOLS.filter((t) => t.id !== "sticker") : TOOLS;
@@ -99,7 +128,7 @@ export function PaintStudio({
   const pctx = () => paintRef.current?.getContext("2d", { willReadFrequently: true }) ?? null;
 
   const fillWhite = useCallback(() => {
-    const g = pctx();
+    const g = paintRef.current?.getContext("2d", { willReadFrequently: true });
     if (!g) return;
     g.save();
     g.globalAlpha = 1;
@@ -109,47 +138,47 @@ export function PaintStudio({
     g.restore();
   }, []);
 
-  /* Muat gambar garis → tentukan ukuran kanvas */
-  const [lineImg, setLineImg] = useState<HTMLImageElement | null>(null);
+  /* ───── Muat gambar garis (gambar atau PDF) → tentukan ukuran kanvas ───── */
+  const [lineSrc, setLineSrc] = useState<HTMLCanvasElement | null>(null);
   useEffect(() => {
     if (!lineArtUrl) {
       queueMicrotask(fillWhite);
       return;
     }
     let alive = true;
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      if (!alive) return;
-      const ratio = (img.naturalWidth || 1) / (img.naturalHeight || 1);
-      setSize({
-        w: ratio >= 1 ? LONG_SIDE : Math.round(LONG_SIDE * ratio),
-        h: ratio >= 1 ? Math.round(LONG_SIDE / ratio) : LONG_SIDE,
-      });
-      setLineImg(img);
-    };
-    img.onerror = () => alive && setStatus("error");
-    img.src = lineArtUrl;
+    rasterize(lineArtUrl, LONG_SIDE)
+      .then((c) => {
+        if (!alive) return;
+        setSize({ w: c.width, h: c.height });
+        setLineSrc(c);
+      })
+      .catch(() => alive && setStatus("error"));
     return () => {
       alive = false;
     };
   }, [lineArtUrl, fillWhite]);
 
-  /* Setelah kanvas berukuran benar: gambar garis + buat mask dinding untuk ember */
+  /* Setelah kanvas berukuran benar: gambar garis (latar putih dibuat transparan) + mask dinding untuk ember */
   useEffect(() => {
     const lc = lineRef.current;
     const g = lc?.getContext("2d", { willReadFrequently: true });
-    if (!lineImg || !lc || !g || lc.width !== size.w || lc.height !== size.h) return;
+    if (!lineSrc || !lc || !g || lc.width !== size.w || lc.height !== size.h) return;
     const { w, h } = size;
     g.clearRect(0, 0, w, h);
-    g.drawImage(lineImg, 0, 0, w, h);
+    g.drawImage(lineSrc, 0, 0, w, h);
     try {
-      const data = g.getImageData(0, 0, w, h).data;
+      const img = g.getImageData(0, 0, w, h);
+      const data = img.data;
       const mask = new Uint8Array(w * h);
       for (let i = 0; i < mask.length; i++) {
-        const lum = (data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]) / 3;
-        mask[i] = data[i * 4 + 3] > 90 && lum < 200 ? 1 : 0;
+        const o = i * 4;
+        const lum = (data[o] + data[o + 1] + data[o + 2]) / 3;
+        // Latar putih (JPG/PDF) → transparan agar warna di bawahnya terlihat
+        if (lum > 235) data[o + 3] = 0;
+        else if (lum > 200) data[o + 3] = Math.min(data[o + 3], Math.round(((235 - lum) / 35) * 255));
+        mask[i] = data[o + 3] > 90 && lum < 200 ? 1 : 0;
       }
+      g.putImageData(img, 0, 0);
       wallMask.current = mask;
     } catch {
       wallMask.current = null; // gambar lintas-domain tanpa CORS: ember tetap jalan tanpa batas garis
@@ -161,8 +190,100 @@ export function PaintStudio({
       setHist({ undo: 0, redo: 0 });
       setStatus("ready");
     });
-  }, [lineImg, size, fillWhite]);
+  }, [lineSrc, size, fillWhite]);
 
+  /* ───── Draf: simpan otomatis & lanjutkan ───── */
+  const [dirty, setDirty] = useState(false);
+  /** Ada coretan baru di sesi ini (bukan sekadar membuka draf lama) */
+  const [worked, setWorked] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [restored, setRestored] = useState(false);
+  const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const restoredOnce = useRef(false);
+
+  const composite = useCallback(() => {
+    const c = document.createElement("canvas");
+    c.width = size.w;
+    c.height = size.h;
+    const g = c.getContext("2d")!;
+    g.drawImage(paintRef.current!, 0, 0);
+    if (lineRef.current) g.drawImage(lineRef.current, 0, 0);
+    return c;
+  }, [size]);
+
+  const persist = useCallback(
+    async (finished = false) => {
+      const canvas = paintRef.current;
+      if (!canvas) return;
+      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+      setSaveState("saving");
+      const paint = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), "image/png"));
+      await saveDraft({
+        key: `${userId}:${activityId}`,
+        userId,
+        activityId,
+        title,
+        paint,
+        thumb: downscale(composite(), 360).toDataURL("image/jpeg", 0.82),
+        width: size.w,
+        height: size.h,
+        finished,
+        updatedAt: Date.now(),
+      });
+      setDirty(false);
+      setSaveState("saved");
+    },
+    [userId, activityId, title, composite, size],
+  );
+
+  const persistRef = useRef(persist);
+  useEffect(() => {
+    persistRef.current = persist;
+  }, [persist]);
+
+  const markDirty = () => {
+    setDirty(true);
+    setWorked(true);
+    setSaveState("idle");
+    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    autosaveTimer.current = setTimeout(() => void persistRef.current().catch(() => setSaveState("idle")), AUTOSAVE_MS);
+  };
+
+  useEffect(() => () => {
+    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+  }, []);
+
+  useEffect(() => {
+    if (status !== "ready" || restoredOnce.current) return;
+    restoredOnce.current = true;
+    getDraft(userId, activityId)
+      .then(async (d) => {
+        if (!d || d.width !== size.w || d.height !== size.h) return;
+        const bmp = await createImageBitmap(d.paint);
+        pctx()?.drawImage(bmp, 0, 0);
+        bmp.close();
+        setRestored(true);
+        setSaveState("saved");
+      })
+      .catch(() => undefined);
+  }, [status, userId, activityId, size]);
+
+  const startOver = async () => {
+    fillWhite();
+    undoStack.current = [];
+    redoStack.current = [];
+    syncHist();
+    setRestored(false);
+    setDirty(false);
+    setWorked(false);
+    setSaveState("idle");
+    await deleteDraft(userId, activityId).catch(() => undefined);
+    play("oops");
+  };
+
+  useLeaveGuard({ worked, dirty, save: () => persistRef.current() });
+
+  /* ───── Riwayat ───── */
   const snapshot = () => {
     const g = pctx();
     if (!g) return;
@@ -180,15 +301,99 @@ export function PaintStudio({
     g.putImageData(img, 0, 0);
     play("flip");
     syncHist();
+    markDirty();
   };
 
-  const toCanvas = (clientX: number, clientY: number) => {
+  /* ───── Zoom & geser ───── */
+  const [view, setViewState] = useState({ z: 1, x: 0, y: 0 });
+  const viewRef = useRef(view);
+  /** Simpan juga ke ref secara sinkron agar event beruntun (roda/cubit) memakai nilai terbaru */
+  const setView = useCallback((v: { z: number; x: number; y: number }) => {
+    viewRef.current = v;
+    setViewState(v);
+  }, []);
+
+  const clampView = useCallback((z: number, x: number, y: number) => {
+    const zc = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+    if (zc <= 1.001) return { z: 1, x: 0, y: 0 };
+    const vp = viewportRef.current?.getBoundingClientRect();
+    const st = stageRef.current;
+    if (!vp || !st) return { z: zc, x, y };
+    const mx = Math.max(0, (st.offsetWidth * zc - vp.width) / 2) + 60;
+    const my = Math.max(0, (st.offsetHeight * zc - vp.height) / 2) + 60;
+    return { z: zc, x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) };
+  }, []);
+
+  /** Perbesar/perkecil dengan titik layar (px,py) tetap di tempat */
+  const zoomAt = useCallback(
+    (px: number, py: number, nextZ: number, base = viewRef.current) => {
+      const vp = viewportRef.current?.getBoundingClientRect();
+      if (!vp) return;
+      const cx = vp.left + vp.width / 2;
+      const cy = vp.top + vp.height / 2;
+      const ux = (px - cx - base.x) / base.z;
+      const uy = (py - cy - base.y) / base.z;
+      const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZ));
+      setView(clampView(z, px - cx - z * ux, py - cy - z * uy));
+    },
+    [clampView, setView],
+  );
+
+  const zoomCenter = (factor: number) => {
+    const vp = viewportRef.current?.getBoundingClientRect();
+    if (!vp) return;
+    zoomAt(vp.left + vp.width / 2, vp.top + vp.height / 2, viewRef.current.z * factor);
+  };
+
+  // Roda mouse / pinch touchpad
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018));
+      zoomAt(e.clientX, e.clientY, viewRef.current.z * factor);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [zoomAt]);
+
+  // Spasi = geser sementara; Ctrl+Z / Ctrl+Y
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  const undoRedoRef = useRef<(redo: boolean) => void>(() => undefined);
+  useEffect(() => {
+    undoRedoRef.current = (redo) => (redo ? restore(redoStack, undoStack) : restore(undoStack, redoStack));
+  });
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        setSpaceHeld(true);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undoRedoRef.current(e.shiftKey);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        undoRedoRef.current(true);
+      }
+    };
+    const up = (e: KeyboardEvent) => e.code === "Space" && setSpaceHeld(false);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, []);
+
+  const toCanvas = (clientX: number, clientY: number): Pt => {
     const rect = paintRef.current!.getBoundingClientRect();
     return { x: ((clientX - rect.left) / rect.width) * size.w, y: ((clientY - rect.top) / rect.height) * size.h };
   };
 
   /* ───── Alat gores ───── */
-  const stroke = (a: { x: number; y: number }, b: { x: number; y: number }, pressure: number) => {
+  const stroke = (a: Pt, b: Pt, pressure: number) => {
     const g = pctx();
     if (!g) return;
     g.save();
@@ -250,20 +455,20 @@ export function PaintStudio({
   /* ───── Ember cat: flood fill dibatasi garis gambar ───── */
   const bucket = (px: number, py: number) => {
     const g = pctx();
-    if (!g) return;
+    if (!g) return false;
     const { w, h } = size;
     const x0 = Math.floor(px);
     const y0 = Math.floor(py);
-    if (x0 < 0 || y0 < 0 || x0 >= w || y0 >= h) return;
+    if (x0 < 0 || y0 < 0 || x0 >= w || y0 >= h) return false;
     const walls = wallMask.current;
-    if (walls?.[y0 * w + x0]) return;
+    if (walls?.[y0 * w + x0]) return false;
 
     const img = g.getImageData(0, 0, w, h);
     const d = img.data;
     const start = (y0 * w + x0) * 4;
     const [sr, sg, sb] = [d[start], d[start + 1], d[start + 2]];
     const [fr, fg, fb] = hexToRgb(color);
-    if (Math.abs(sr - fr) + Math.abs(sg - fg) + Math.abs(sb - fb) < 6) return;
+    if (Math.abs(sr - fr) + Math.abs(sg - fg) + Math.abs(sb - fb) < 6) return false;
 
     const TOL = 60;
     const seen = new Uint8Array(w * h);
@@ -297,17 +502,74 @@ export function PaintStudio({
       }
     }
     g.putImageData(img, 0, 0);
+    return true;
   };
 
-  /* ───── Pointer ───── */
+  /* ───── Pointer: gambar, geser, cubit ───── */
+  const pointers = useRef(new Map<number, Pt>());
+  const pinch = useRef<{ dist: number; mid: Pt; base: typeof view } | null>(null);
+  const pan = useRef<{ start: Pt; base: typeof view } | null>(null);
+  const drawing = useRef(false);
+  const [gesturing, setGesturing] = useState(false);
+
+  const insideStage = (x: number, y: number) => {
+    const r = stageRef.current?.getBoundingClientRect();
+    return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  };
+
+  const twoFinger = () => {
+    const [a, b] = [...pointers.current.values()];
+    return { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+  };
+
+  const lastMove = useRef<{ x: number; y: number; t: number } | null>(null);
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => stopScribble(), []);
+
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (status !== "ready") return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* pointer sudah tidak aktif */
+    }
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointers.current.size === 2) {
+      // Jari kedua: batalkan goresan yang baru mulai, lalu cubit untuk zoom
+      if (drawing.current) {
+        stopScribble();
+        const g = pctx();
+        const prev = undoStack.current.pop();
+        if (g && prev) g.putImageData(prev, 0, 0);
+        syncHist();
+        drawing.current = false;
+        last.current = null;
+      }
+      pan.current = null;
+      pinch.current = { ...twoFinger(), base: viewRef.current };
+      setGesturing(true);
+      return;
+    }
+    if (pointers.current.size > 2) return;
+
+    const wantsPan = tool === "hand" || spaceHeld || e.button === 1 || !insideStage(e.clientX, e.clientY);
+    if (wantsPan) {
+      pan.current = { start: { x: e.clientX, y: e.clientY }, base: viewRef.current };
+      setGesturing(true);
+      return;
+    }
+    if (status !== "ready" || e.button > 0) return;
+
     const p = toCanvas(e.clientX, e.clientY);
     snapshot();
     if (tool === "bucket") {
-      bucket(p.x, p.y);
-      play("sparkle");
+      if (bucket(p.x, p.y)) {
+        play("sparkle");
+        markDirty();
+      } else {
+        undoStack.current.pop();
+        syncHist();
+      }
       return;
     }
     if (tool === "sticker") {
@@ -321,14 +583,47 @@ export function PaintStudio({
       g.restore();
       play("stamp");
       speak(sticker.name);
+      markDirty();
       return;
     }
+    drawing.current = true;
     last.current = p;
     stroke(p, { x: p.x + 0.01, y: p.y + 0.01 }, e.pressure || 0.5);
+    startScribble(tool);
+    moveScribble(0.4); // bunyi "tek" kecil saat pena menyentuh kertas
+    lastMove.current = { x: e.clientX, y: e.clientY, t: e.timeStamp };
   };
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!last.current) return;
+    if (!pointers.current.has(e.pointerId)) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pinch.current && pointers.current.size >= 2) {
+      const { dist, mid } = twoFinger();
+      const s = pinch.current;
+      const vp = viewportRef.current!.getBoundingClientRect();
+      const cx = vp.left + vp.width / 2;
+      const cy = vp.top + vp.height / 2;
+      const ux = (s.mid.x - cx - s.base.x) / s.base.z;
+      const uy = (s.mid.y - cy - s.base.y) / s.base.z;
+      const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, s.base.z * (dist / s.dist)));
+      setView(clampView(z, mid.x - cx - z * ux, mid.y - cy - z * uy));
+      return;
+    }
+    if (pan.current) {
+      const { start, base } = pan.current;
+      setView(clampView(base.z, base.x + e.clientX - start.x, base.y + e.clientY - start.y));
+      return;
+    }
+    if (!drawing.current || !last.current) return;
+    const lm = lastMove.current;
+    if (lm) {
+      const dt = Math.max(1, e.timeStamp - lm.t);
+      moveScribble(Math.hypot(e.clientX - lm.x, e.clientY - lm.y) / dt);
+      lastMove.current = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      if (idleTimer.current) clearTimeout(idleTimer.current);
+      idleTimer.current = setTimeout(idleScribble, 90);
+    }
     const evs = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent];
     for (const ev of evs) {
       const p = toCanvas(ev.clientX, ev.clientY);
@@ -337,22 +632,24 @@ export function PaintStudio({
     }
   };
 
-  const onUp = () => {
-    last.current = null;
+  const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size < 2) pinch.current = null;
+    if (pointers.current.size === 0) {
+      pan.current = null;
+      setGesturing(false);
+    }
+    if (drawing.current) {
+      drawing.current = false;
+      last.current = null;
+      stopScribble();
+      if (idleTimer.current) clearTimeout(idleTimer.current);
+      markDirty();
+    }
   };
 
   /* ───── Ekspor ───── */
-  const composite = () => {
-    const c = document.createElement("canvas");
-    c.width = size.w;
-    c.height = size.h;
-    const g = c.getContext("2d")!;
-    g.drawImage(paintRef.current!, 0, 0);
-    if (lineRef.current) g.drawImage(lineRef.current, 0, 0);
-    return c;
-  };
-
-  const save = () => {
+  const download = () => {
     const a = document.createElement("a");
     a.href = composite().toDataURL("image/png");
     a.download = `${title.replace(/\s+/g, "-").toLowerCase()}.png`;
@@ -370,136 +667,180 @@ export function PaintStudio({
     w.document.close();
   };
 
+  const finish = async () => {
+    await persist(true).catch(() => undefined);
+    setWorked(false);
+    setDone(true);
+  };
+
   const ratio = size.w / size.h;
-  const cursor = tool === "bucket" ? "cell" : tool === "sticker" ? "copy" : "crosshair";
+  const panning = tool === "hand" || spaceHeld;
+  const cursor = panning ? (gesturing ? "grabbing" : "grab") : tool === "bucket" ? "cell" : tool === "sticker" ? "copy" : "crosshair";
+
+  const SHORT: Partial<Record<Tool, string>> = { brush: "Kuas", bucket: "Ember", eraser: "Hapus" };
 
   return (
-    <div className="flex h-[calc(100dvh-56px)] flex-col">
-      {/* Bilah aksi */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-white px-4 py-2">
-        <h1 className="mr-auto truncate font-display text-lg font-semibold">{title}</h1>
-        <IconBtn label="Urungkan" icon={Undo2} onClick={() => restore(undoStack, redoStack)} disabled={!hist.undo} />
-        <IconBtn label="Ulangi" icon={Redo2} onClick={() => restore(redoStack, undoStack)} disabled={!hist.redo} />
+    <div className="flex h-[calc(100dvh-84px)] flex-col">
+      {/* Judul & aksi kecil */}
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-2 sm:px-5">
+        <div className="mr-auto min-w-0">
+          <h1 className="truncate font-display text-xl font-semibold leading-tight">{title}</h1>
+          <SaveStatus state={saveState} dirty={dirty} />
+        </div>
         <IconBtn
-          label="Bersihkan"
+          label="Bersihkan kanvas"
           icon={Trash2}
           onClick={() => {
             snapshot();
             fillWhite();
             play("oops");
+            markDirty();
           }}
         />
-        <span className="mx-1 h-6 w-px bg-line" />
-        <IconBtn label="Simpan PNG" icon={Download} onClick={save} />
-        <IconBtn label="Cetak" icon={Printer} onClick={print} />
-        <button
-          type="button"
-          onClick={() => setDone(true)}
-          className="ml-1 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-mint px-4 text-sm font-bold text-white hover:brightness-95"
-        >
-          <Check size={16} /> Selesai
+        <IconBtn label="Unduh gambar" icon={Download} onClick={download} />
+        {pdfUrl && <IconBtn label="Lembar cetak (PDF)" icon={FileDown} onClick={() => window.open(pdfUrl, "_blank", "noopener")} />}
+        <button type="button" onClick={() => void finish()} className="btn3d inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-2xl bg-mint px-4 text-[17px] text-white">
+          <Check size={19} strokeWidth={3} /> Selesai
         </button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row">
-        {/* Kotak alat */}
-        <div className="flex shrink-0 gap-1.5 overflow-x-auto rounded-2xl border border-line bg-white p-1.5 lg:flex-col" role="toolbar" aria-label="Alat">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:px-5 lg:flex-row">
+        {/* Kotak alat berlabel */}
+        <div className="chunk flex shrink-0 gap-1.5 overflow-x-auto rounded-[22px] p-2 lg:grid lg:w-[156px] lg:auto-rows-min lg:grid-cols-2 lg:content-start lg:overflow-visible" role="toolbar" aria-label="Alat">
           {tools.map((t) => (
-            <button
+            <ToolTile
               key={t.id}
-              type="button"
+              label={SHORT[t.id] ?? t.label}
+              title={`${t.label} — ${t.hint}`}
+              icon={t.icon}
+              active={tool === t.id}
               onClick={() => {
                 setTool(t.id);
                 play("pop");
               }}
-              title={`${t.label} — ${t.hint}`}
-              aria-label={t.label}
-              aria-pressed={tool === t.id}
-              className={`grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl transition ${
-                tool === t.id ? "bg-navy text-white shadow" : "text-navy hover:bg-mist"
-              }`}
-            >
-              <t.icon size={20} />
-            </button>
+            />
           ))}
+          <ToolTile label="Batal" title="Urungkan (Ctrl+Z)" icon={Undo2} onClick={() => restore(undoStack, redoStack)} disabled={!hist.undo} />
+          <ToolTile label="Ulang" title="Ulangi (Ctrl+Y)" icon={Redo2} onClick={() => restore(redoStack, undoStack)} disabled={!hist.redo} />
         </div>
 
         {/* Kanvas */}
-        <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center rounded-2xl bg-[radial-gradient(#e6ebf2_1px,transparent_1px)] [background-size:16px_16px]">
+        <div
+          ref={viewportRef}
+          className="relative flex min-h-0 min-w-0 flex-1 touch-none items-center justify-center overflow-hidden rounded-[22px]"
+          style={{ cursor }}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+          onAuxClick={(e) => e.preventDefault()}
+        >
           <div
-            className="no-select relative w-[min(100%,calc((100dvh-440px)*var(--r)))] touch-none overflow-hidden rounded-xl border border-line bg-white shadow-sm lg:w-[min(100%,calc((100dvh-150px)*var(--r)))]"
-            style={{ aspectRatio: `${size.w} / ${size.h}`, ["--r" as string]: ratio, cursor }}
-            onPointerDown={onDown}
-            onPointerMove={onMove}
-            onPointerUp={onUp}
-            onPointerCancel={onUp}
+            ref={stageRef}
+            className="no-select relative w-[min(100%,calc((100dvh-410px)*var(--r)))] overflow-hidden rounded-[20px] border-[3px] border-navy bg-white shadow-[0_6px_0_#d6dfeb] lg:w-[min(100%,calc((100dvh-290px)*var(--r)))]"
+            style={{
+              aspectRatio: `${size.w} / ${size.h}`,
+              ["--r" as string]: ratio,
+              transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})`,
+              transition: gesturing ? "none" : "transform 120ms ease-out",
+            }}
           >
             <canvas ref={paintRef} width={size.w} height={size.h} className="absolute inset-0 h-full w-full" aria-label={`Kanvas ${title}`} />
             {lineArtUrl && <canvas ref={lineRef} width={size.w} height={size.h} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />}
             {status !== "ready" && (
-              <div className="absolute inset-0 grid place-items-center bg-white/80 text-sm font-bold text-muted">
-                {status === "loading" ? "Menyiapkan gambar…" : "Gambar gagal dimuat"}
+              <div className="absolute inset-0 grid place-items-center bg-white/85 text-sm font-bold text-muted">
+                {status === "loading" ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 size={16} className="animate-spin" /> Menyiapkan gambar…
+                  </span>
+                ) : (
+                  "Gambar gagal dimuat"
+                )}
               </div>
             )}
           </div>
-        </div>
 
-        {/* Panel warna & ukuran */}
-        <aside className="grid shrink-0 gap-4 rounded-2xl border border-line bg-white p-3 sm:grid-cols-2 lg:flex lg:w-56 lg:flex-col">
-          <div>
-            <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-muted">Warna</p>
-            <div className="grid grid-cols-11 gap-1.5 sm:grid-cols-7 lg:grid-cols-6" role="radiogroup" aria-label="Pilih warna">
-              {colors.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  role="radio"
-                  aria-checked={color === c}
-                  aria-label={`Warna ${c}`}
-                  onClick={() => setColor(c)}
-                  className={`aspect-square w-full cursor-pointer rounded-lg border transition ${
-                    color === c ? "scale-110 border-navy ring-2 ring-navy ring-offset-2" : "border-black/10 hover:scale-105"
-                  }`}
-                  style={{ background: c }}
-                />
-              ))}
-            </div>
-            <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs font-bold text-muted">
-              <input type="color" value={color} onChange={(e) => setColor(e.target.value.toUpperCase())} className="h-7 w-9 cursor-pointer rounded border border-line" />
-              Warna lain
-            </label>
+          {/* Kontrol zoom */}
+          <div className="chunk absolute bottom-2 right-2 flex items-center gap-0.5 rounded-2xl p-1" onPointerDown={(e) => e.stopPropagation()}>
+            <IconBtn label="Perkecil" icon={Minus} onClick={() => zoomCenter(1 / 1.25)} disabled={view.z <= MIN_ZOOM} />
+            <button type="button" onClick={() => setView({ z: 1, x: 0, y: 0 })} className="h-9 min-w-14 cursor-pointer rounded-lg px-1 text-xs font-extrabold tabular-nums hover:bg-mist" title="Pas layar">
+              {Math.round(view.z * 100)}%
+            </button>
+            <IconBtn label="Perbesar" icon={Plus} onClick={() => zoomCenter(1.25)} disabled={view.z >= MAX_ZOOM} />
+            <IconBtn label="Pas layar" icon={Maximize2} onClick={() => setView({ z: 1, x: 0, y: 0 })} disabled={view.z === 1} />
           </div>
 
-          <div>
-            <p className="mb-2 flex justify-between text-xs font-extrabold uppercase tracking-wider text-muted">
-              Ukuran <span>{brush}</span>
-            </p>
-            <input type="range" min={4} max={64} value={brush} onChange={(e) => setBrush(Number(e.target.value))} className="slider w-full" aria-label="Ukuran alat" />
-            <div className="mt-2 grid h-16 place-items-center rounded-xl bg-mist">
-              <span className="rounded-full" style={{ width: Math.min(56, brush * (tool === "pencil" ? 0.35 : 1)), height: Math.min(56, brush * (tool === "pencil" ? 0.35 : 1)), background: tool === "eraser" ? "#fff" : color, border: "1px solid #0001" }} />
-            </div>
-          </div>
-
-          {tool === "sticker" && (
-            <div>
-              <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-muted">Stiker</p>
-              <div className="grid grid-cols-5 gap-1.5">
-                {STICKERS.map((s) => (
-                  <button
-                    key={s.emoji}
-                    type="button"
-                    aria-label={s.name}
-                    onClick={() => setSticker(s)}
-                    className={`grid aspect-square cursor-pointer place-items-center rounded-lg text-xl ${sticker.emoji === s.emoji ? "bg-buttercup/60" : "hover:bg-mist"}`}
-                  >
-                    {s.emoji}
-                  </button>
-                ))}
-              </div>
+          {restored && (
+            <div
+              className="absolute left-1/2 top-2 flex -translate-x-1/2 animate-[pop_.2s_ease-out] items-center gap-2 rounded-full border-2 border-navy bg-buttercup py-1 pl-4 pr-1 text-sm font-bold text-navy shadow-[0_3px_0_var(--color-navy)]"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              Melanjutkan karyamu
+              <button type="button" onClick={() => void startOver()} className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 py-1 hover:bg-mist">
+                <RotateCcw size={13} /> Mulai baru
+              </button>
+              <button type="button" onClick={() => setRestored(false)} className="cursor-pointer rounded-full px-2 py-1 hover:bg-white/50" aria-label="Tutup">
+                ✕
+              </button>
             </div>
           )}
-          <p className="hidden text-xs text-muted lg:block">{tools.find((t) => t.id === tool)?.hint}</p>
+        </div>
+
+        {/* Stiker & ukuran (layar lebar) */}
+        <aside className="chunk hidden w-48 shrink-0 flex-col gap-4 rounded-[22px] p-3 lg:flex">
+          <SizePicker brush={brush} setBrush={setBrush} preview={tool === "eraser" ? "#fff" : color} scale={tool === "pencil" ? 0.35 : 1} />
+          {tool === "sticker" ? (
+            <StickerPicker sticker={sticker} setSticker={setSticker} />
+          ) : (
+            <p className="text-sm font-semibold text-navy/70">{tools.find((t) => t.id === tool)?.hint}. Perbesar dengan roda mouse atau cubit dua jari.</p>
+          )}
         </aside>
+      </div>
+
+      {/* Palet & tombol besar */}
+      <div className="flex shrink-0 items-center gap-3 border-t-[3px] border-navy bg-white px-3 py-2.5 sm:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-x-auto py-1.5 pl-1 [scrollbar-width:thin]" role="radiogroup" aria-label="Pilih warna">
+          {colors.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={color === c}
+              aria-label={`Warna ${c}`}
+              onClick={() => {
+                setColor(c);
+                play("pop");
+              }}
+              className={`h-11 w-11 shrink-0 cursor-pointer rounded-full border-[2.5px] border-navy transition sm:h-12 sm:w-12 ${color === c ? "scale-110 ring-4 ring-buttercup ring-offset-2" : "hover:scale-105"}`}
+              style={{ background: c }}
+            />
+          ))}
+          <label className="relative grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border-[2.5px] border-dashed border-navy text-navy sm:h-12 sm:w-12" title="Warna lain">
+            <Plus size={20} strokeWidth={3} />
+            <input type="color" value={color} onChange={(e) => setColor(e.target.value.toUpperCase())} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Warna lain" />
+          </label>
+          {tool === "sticker" && (
+            <div className="flex shrink-0 gap-1 lg:hidden">
+              {STICKERS.map((st) => (
+                <button key={st.emoji} type="button" aria-label={st.name} onClick={() => setSticker(st)} className={`grid h-11 w-11 cursor-pointer place-items-center rounded-xl text-2xl ${sticker.emoji === st.emoji ? "bg-buttercup" : "hover:bg-mist"}`}>
+                  {st.emoji}
+                </button>
+              ))}
+            </div>
+          )}
+          <input type="range" min={4} max={64} value={brush} onChange={(e) => setBrush(Number(e.target.value))} className="slider w-28 shrink-0 lg:hidden" aria-label="Ukuran alat" />
+        </div>
+        <button
+          type="button"
+          onClick={() => void persist().then(() => play("sparkle"))}
+          disabled={saveState === "saving"}
+          className="btn3d btn-teal inline-flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-2xl px-4 text-lg disabled:opacity-60 sm:px-5"
+        >
+          <span className="hidden sm:inline">Simpan Karya</span> <Save size={22} />
+        </button>
+        <button type="button" onClick={print} className="btn3d btn-sun inline-flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-2xl px-4 text-lg sm:px-5">
+          <span className="hidden sm:inline">Cetak</span> <Printer size={22} />
+        </button>
       </div>
 
       <Celebration open={done} message={mode === "coloring" ? "Warnanya cantik!" : "Karyamu keren!"} onAgain={() => setDone(false)} />
@@ -507,11 +848,82 @@ export function PaintStudio({
   );
 }
 
-function line(g: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x: number; y: number }) {
+function SaveStatus({ state, dirty }: { state: "idle" | "saving" | "saved"; dirty: boolean }) {
+  if (state === "saving")
+    return (
+      <p className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
+        <Loader2 size={11} className="animate-spin" /> Menyimpan…
+      </p>
+    );
+  if (state === "saved" && !dirty)
+    return (
+      <p className="inline-flex items-center gap-1 text-[11px] font-bold text-mint">
+        <CloudCheck size={12} /> Tersimpan di Karyaku
+      </p>
+    );
+  if (dirty) return <p className="text-[11px] font-bold text-tangerine-600">Belum disimpan</p>;
+  return <p className="text-[11px] font-bold text-muted">Karya disimpan otomatis</p>;
+}
+
+function line(g: CanvasRenderingContext2D, a: Pt, b: Pt) {
   g.beginPath();
   g.moveTo(a.x, a.y);
   g.lineTo(b.x, b.y);
   g.stroke();
+}
+
+function ToolTile({ label, title, icon: Icon, active, onClick, disabled }: { label: string; title: string; icon: LucideIcon; active?: boolean; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      aria-label={label}
+      aria-pressed={active}
+      className={`flex h-[64px] w-[64px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border-[2.5px] font-display text-[13px] font-semibold transition disabled:cursor-default disabled:opacity-35 ${
+        active ? "border-navy bg-turquoise text-white shadow-[0_3px_0_var(--color-navy)]" : "border-[#c9d5e4] bg-white text-navy hover:border-navy"
+      }`}
+    >
+      <Icon size={24} strokeWidth={2.2} />
+      {label}
+    </button>
+  );
+}
+
+function SizePicker({ brush, setBrush, preview, scale }: { brush: number; setBrush: (n: number) => void; preview: string; scale: number }) {
+  return (
+    <div>
+      <p className="mb-2 flex justify-between font-display text-base font-semibold">
+        Ukuran <span className="text-muted">{brush}</span>
+      </p>
+      <input type="range" min={4} max={64} value={brush} onChange={(e) => setBrush(Number(e.target.value))} className="slider w-full" aria-label="Ukuran alat" />
+      <div className="mt-2 grid h-16 place-items-center rounded-2xl bg-[#FFF8EC]">
+        <span className="rounded-full border-2 border-navy/20" style={{ width: Math.min(56, brush * scale), height: Math.min(56, brush * scale), background: preview }} />
+      </div>
+    </div>
+  );
+}
+
+function StickerPicker({ sticker, setSticker }: { sticker: (typeof STICKERS)[number]; setSticker: (s: (typeof STICKERS)[number]) => void }) {
+  return (
+    <div>
+      <p className="mb-2 font-display text-base font-semibold">Stiker</p>
+      <div className="grid grid-cols-4 gap-1">
+        {STICKERS.map((s) => (
+          <button
+            key={s.emoji}
+            type="button"
+            aria-label={s.name}
+            onClick={() => setSticker(s)}
+            className={`grid aspect-square cursor-pointer place-items-center rounded-xl text-2xl ${sticker.emoji === s.emoji ? "bg-buttercup ring-2 ring-navy" : "hover:bg-mist"}`}
+          >
+            {s.emoji}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function IconBtn({ label, icon: Icon, onClick, disabled }: { label: string; icon: LucideIcon; onClick: () => void; disabled?: boolean }) {
@@ -522,7 +934,7 @@ function IconBtn({ label, icon: Icon, onClick, disabled }: { label: string; icon
       disabled={disabled}
       title={label}
       aria-label={label}
-      className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl text-navy transition hover:bg-mist disabled:cursor-default disabled:opacity-35"
+      className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-navy transition hover:bg-mist disabled:cursor-default disabled:opacity-35"
     >
       <Icon size={18} />
     </button>

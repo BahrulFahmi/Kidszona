@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import { useConfirm } from "@/lib/confirm";
 import { repo } from "@/lib/repo";
 import type { Theme } from "@/lib/types";
 import { Badge, Button, Field, Modal, Spinner, inputCls } from "../ui";
@@ -25,14 +26,20 @@ function nextSaturdayAfter(iso: string | undefined) {
 export function ThemeAdmin() {
   const { data, error, reload } = useAdminData(loadThemes);
   const [editing, setEditing] = useState<Theme | "new" | null>(null);
+  const { confirm, notify } = useConfirm();
 
   if (error) return <p className="text-sm text-red-600">{error}</p>;
   if (!data) return <Spinner />;
 
   const remove = async (t: Theme) => {
-    if (!confirm(`Hapus tema "${t.title}"? Konten di dalamnya tetap ada tanpa tema.`)) return;
-    await repo.deleteTheme(t.slug);
-    reload();
+    const ok = await confirm({ title: `Hapus tema "${t.title}"?`, message: "Konten di dalamnya tetap ada, hanya tidak lagi bertema.", confirmLabel: "Hapus", tone: "danger" });
+    if (!ok) return;
+    try {
+      await repo.deleteTheme(t.slug);
+      reload();
+    } catch (e) {
+      await notify("Gagal menghapus tema", e instanceof Error ? e.message : undefined);
+    }
   };
 
   const latest = [...data.themes].sort((a, b) => Date.parse(b.publish_at) - Date.parse(a.publish_at))[0];
@@ -49,7 +56,7 @@ export function ThemeAdmin() {
           </Button>
         }
       />
-      <div className="overflow-hidden rounded-2xl border border-line bg-white">
+      <div className="overflow-hidden surface rounded-2xl">
         <ul className="divide-y divide-line">
           {[...data.themes]
             .sort((a, b) => Date.parse(b.publish_at) - Date.parse(a.publish_at))

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Crown, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useConfirm } from "@/lib/confirm";
 import { repo } from "@/lib/repo";
 import type { Activity } from "@/lib/types";
 import { Badge, Button, Modal, Spinner, Thumb, inputCls } from "../ui";
@@ -10,8 +11,13 @@ import { formatDate, useAdminData } from "./admin-utils";
 import { ContentEditor } from "./content-editor";
 
 const loadContent = async () => {
-  const [activities, categories, themes] = await Promise.all([repo.adminListActivities(), repo.listCategories(true), repo.listThemes(true)]);
-  return { activities, categories, themes, now: Date.now() };
+  const [activities, categories, subcategories, themes] = await Promise.all([
+    repo.adminListActivities(),
+    repo.listCategories(true),
+    repo.listSubcategories(true),
+    repo.listThemes(true),
+  ]);
+  return { activities, categories, subcategories, themes, now: Date.now() };
 };
 
 export function ContentAdmin() {
@@ -20,6 +26,7 @@ export function ContentAdmin() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const { confirm, notify } = useConfirm();
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("baru")) queueMicrotask(() => setEditing("new"));
@@ -33,13 +40,19 @@ export function ContentAdmin() {
     .filter((a) => a.title.toLowerCase().includes(q.trim().toLowerCase()));
 
   const remove = async (a: Activity) => {
-    if (!confirm(`Hapus "${a.title}"? Tindakan ini tidak bisa dibatalkan.`)) return;
+    const ok = await confirm({
+      title: `Hapus "${a.title}"?`,
+      message: "Konten dan file unggahannya akan dihapus permanen dan tidak bisa dikembalikan.",
+      confirmLabel: "Hapus permanen",
+      tone: "danger",
+    });
+    if (!ok) return;
     setBusyId(a.id);
     try {
       await repo.deleteActivity(a.id);
       reload();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Gagal menghapus");
+      await notify("Gagal menghapus konten", e instanceof Error ? e.message : undefined);
     } finally {
       setBusyId(null);
     }
@@ -72,7 +85,7 @@ export function ContentAdmin() {
         </select>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+      <div className="overflow-x-auto surface rounded-2xl">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="border-b border-line bg-mist/60 text-left text-xs font-extrabold uppercase tracking-wider text-muted">
             <tr>
@@ -104,6 +117,10 @@ export function ContentAdmin() {
                     <span className="inline-flex items-center gap-1.5 font-semibold">
                       <span className="h-2 w-2 rounded-full" style={{ background: category?.color }} /> {category?.name ?? a.category}
                     </span>
+                    {(() => {
+                      const sub = data.subcategories.find((s) => s.id === a.subcategory_id);
+                      return sub ? <p className="ml-3.5 text-xs text-muted">{sub.emoji} {sub.name}</p> : null;
+                    })()}
                   </td>
                   <td className="px-4 py-2.5 text-muted">{data.themes.find((t) => t.slug === a.theme_slug)?.title ?? "—"}</td>
                   <td className="px-4 py-2.5">{a.age_group === "all" ? "Semua" : a.age_group}</td>
@@ -140,6 +157,7 @@ export function ContentAdmin() {
           <ContentEditor
             initial={editing === "new" ? null : editing}
             categories={data.categories}
+            subcategories={data.subcategories}
             themes={data.themes}
             onSaved={() => {
               setEditing(null);

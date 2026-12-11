@@ -4,8 +4,11 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Crown } from "lucide-react";
 import { useCatalog } from "@/lib/catalog";
+import { useLeaveGuard } from "@/lib/confirm";
 import { repo } from "@/lib/repo";
-import type { Activity, ColoringConfig, DrawingConfig, MemoryConfig, PuzzleConfig, WritingConfig } from "@/lib/types";
+import type { Activity, ColoringConfig, DrawingConfig, FlashcardConfig, MemoryConfig, PuzzleConfig, StoryConfig, WritingConfig } from "@/lib/types";
+import { Flashcards } from "./games/flashcards";
+import { StoryBook } from "./games/story";
 import { MemoryGame } from "./games/memory";
 import { PaintStudio } from "./games/paint-studio";
 import { PuzzleGame } from "./games/puzzle";
@@ -54,19 +57,65 @@ export function ActivityPlayer() {
   switch (engine) {
     case "coloring": {
       const cfg = activity.config as ColoringConfig;
-      return <PaintStudio key={activity.id} mode="coloring" title={activity.title} lineArtUrl={cfg.svg_url} palette={cfg.default_palette} />;
+      return (
+        <PaintStudio
+          key={activity.id}
+          activityId={activity.id}
+          mode="coloring"
+          title={activity.title}
+          lineArtUrl={cfg.svg_url}
+          palette={cfg.default_palette}
+          pdfUrl={activity.printable_pdf_url}
+        />
+      );
     }
     case "drawing":
-      return <PaintStudio key={activity.id} mode="drawing" title={activity.title} lineArtUrl={(activity.config as DrawingConfig).template_url || undefined} />;
+      return (
+        <PaintStudio
+          key={activity.id}
+          activityId={activity.id}
+          mode="drawing"
+          title={activity.title}
+          lineArtUrl={(activity.config as DrawingConfig).template_url || undefined}
+          pdfUrl={activity.printable_pdf_url}
+        />
+      );
     case "writing":
-      return <WritingGame key={activity.id} title={activity.title} config={activity.config as WritingConfig} />;
+      return (
+        <Guarded key={activity.id}>
+          <WritingGame title={activity.title} config={activity.config as WritingConfig} />
+        </Guarded>
+      );
     case "memory":
-      return <MemoryGame key={activity.id} title={activity.title} config={activity.config as MemoryConfig} />;
+      return (
+        <Guarded key={activity.id}>
+          <MemoryGame title={activity.title} config={activity.config as MemoryConfig} />
+        </Guarded>
+      );
     case "puzzle":
-      return <PuzzleGame key={activity.id} title={activity.title} config={activity.config as PuzzleConfig} />;
+      return (
+        <Guarded key={activity.id}>
+          <PuzzleGame title={activity.title} config={activity.config as PuzzleConfig} />
+        </Guarded>
+      );
+    case "story":
+      return <StoryBook key={activity.id} title={activity.title} config={activity.config as StoryConfig} />;
+    case "flashcard":
+      return <Flashcards key={activity.id} title={activity.title} config={activity.config as FlashcardConfig} />;
     default:
       return <Message title="Segera hadir" text="Jenis aktivitas ini belum tersedia." />;
   }
+}
+
+/** Game tanpa draf: minta konfirmasi keluar hanya setelah anak mulai bermain */
+function Guarded({ children }: { children: React.ReactNode }) {
+  const [worked, setWorked] = useState(false);
+  useLeaveGuard({ worked });
+  return (
+    <div className="contents" onPointerDownCapture={() => !worked && setWorked(true)} onKeyDownCapture={() => !worked && setWorked(true)}>
+      {children}
+    </div>
+  );
 }
 
 function Message({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
@@ -82,8 +131,10 @@ function Message({ title, text, children }: { title: string; text: string; child
 function Paywall({ title }: { title: string }) {
   return (
     <div className="mx-auto mt-16 max-w-md px-6">
-      <div className="rounded-2xl border border-line bg-white p-8 text-center shadow-sm">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-navy text-buttercup">
+      <div className="surface relative overflow-hidden rounded-3xl p-8 text-center">
+        <span className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-buttercup/30 blur-2xl" aria-hidden />
+        <span className="absolute -bottom-12 -left-10 h-32 w-32 rounded-full bg-berry/15 blur-2xl" aria-hidden />
+        <span className="relative mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-b from-[#2B4A72] to-navy text-buttercup shadow-[0_10px_20px_-8px_rgba(29,53,87,.8)]">
           <Crown size={26} />
         </span>
         <h1 className="mt-4 font-display text-2xl font-semibold">{title} adalah konten Premium</h1>

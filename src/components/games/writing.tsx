@@ -212,7 +212,7 @@ export function WritingGame({ title, config }: { title: string; config: WritingC
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3">
           <div
-            className="no-select relative w-[min(100%,calc((100dvh-440px)*var(--r)))] touch-none overflow-hidden rounded-2xl border border-line bg-white shadow-sm lg:w-[min(100%,calc((100dvh-200px)*var(--r)))]"
+            className="no-select relative w-[min(100%,calc((100dvh-440px)*var(--r)))] touch-none overflow-hidden surface rounded-2xl lg:w-[min(100%,calc((100dvh-200px)*var(--r)))]"
             style={{ aspectRatio: `${W} / ${H}`, ["--r" as string]: W / H, cursor: "crosshair" }}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -244,7 +244,7 @@ export function WritingGame({ title, config }: { title: string; config: WritingC
           </div>
         </div>
 
-        <aside className="grid shrink-0 gap-4 rounded-2xl border border-line bg-white p-3 sm:grid-cols-2 lg:flex lg:w-56 lg:flex-col">
+        <aside className="grid shrink-0 gap-4 surface rounded-2xl p-3 sm:grid-cols-2 lg:flex lg:w-56 lg:flex-col">
           <div>
             <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-muted">Warna tinta</p>
             <div className="grid grid-cols-6 gap-1.5">

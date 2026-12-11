@@ -160,9 +160,12 @@ insert into storage.buckets (id, name, public)
 values ('content', 'content', true)
 on conflict (id) do nothing;
 
+-- Bucket publik: file dibaca lewat URL publik tanpa policy SELECT,
+-- sehingga daftar isi bucket tidak bisa dijelajahi orang lain.
 drop policy if exists "content public read" on storage.objects;
-create policy "content public read" on storage.objects for select
-  using (bucket_id = 'content');
+drop policy if exists "content admin read" on storage.objects;
+create policy "content admin read" on storage.objects for select to authenticated
+  using (bucket_id = 'content' and is_admin());
 drop policy if exists "content admin insert" on storage.objects;
 create policy "content admin insert" on storage.objects for insert to authenticated
   with check (bucket_id = 'content' and is_admin());

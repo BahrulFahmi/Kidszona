@@ -43,3 +43,6 @@ next-env.d.ts
 
 # alat lokal
 .claude/
+
+# disalin otomatis saat npm install
+/public/pdf.worker.min.mjs

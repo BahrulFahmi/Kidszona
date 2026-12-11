@@ -9,6 +9,8 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
+`npm install` juga menyalin worker pdf.js ke `public/pdf.worker.min.mjs` (dipakai untuk merender konten PDF).
+
 Tanpa `.env.local` aplikasi berjalan dalam **mode demo**: data & login disimulasikan di localStorage browser, dengan tombol "Masuk sebagai orang tua / admin" di halaman login.
 
 ## Struktur halaman
@@ -19,14 +21,18 @@ Tanpa `.env.local` aplikasi berjalan dalam **mode demo**: data & login disimulas
 | `/masuk` | Login/daftar email + Google |
 | `/dunia` | Area anak: sidebar dengan dropdown kategori (Menggambar, Mewarnai, Menulis, …), grid konten persegi |
 | `/dunia/kategori?k=…&t=…` | Konten per kategori, filter tema & cari |
-| `/dunia/main?id=…` | Pemutar aktivitas (sidebar menciut otomatis) |
+| `/dunia/main?id=…` | Pemutar aktivitas (sidebar menciut otomatis; keluar selalu dikonfirmasi) |
+| `/dunia/karyaku` | Karya menggambar/mewarnai yang tersimpan (lanjutkan atau hapus) |
 | `/dunia/orang-tua` | Panel orang tua (gerbang tahan 3 detik / perkalian): usia, waktu layar, mode tenang, akun, langganan |
 | `/admin` | Panel admin: ringkasan, konten, kategori menu, tema mingguan, pengguna |
 
 ## Mesin aktivitas (`engine` kategori)
 
 - **drawing**: kanvas dengan pensil, spidol, krayon, kuas cat air, ember, penghapus, stiker; template/bingkai opsional.
-- **coloring**: alat yang sama di bawah lapisan gambar garis. Ember cat mengisi area dan berhenti di garis.
+- **coloring**: alat yang sama di bawah lapisan gambar garis (gambar atau PDF; latar putih dibuat transparan). Ember cat berhenti di garis.
+- Kanvas bisa diperbesar sampai 600% (tombol, roda mouse, cubit dua jari) dan digeser (alat Geser / tahan Spasi).
+- Karya tersimpan otomatis sebagai draf di IndexedDB perangkat (menu Karyaku).
+- **puzzle**: gambar atau PDF dipotong otomatis menjadi 4/9/16 potong mengikuti rasio gambar.
 - **writing**: menebalkan huruf/angka/kata dengan penilaian ketelitian.
 - **memory**, **puzzle**.
 
@@ -55,4 +61,4 @@ Admin dapat menambah kategori baru dan memilih salah satu mesin di atas; kategor
 ## Belum termasuk
 
 - Pembayaran online (payment gateway). Saat ini Premium diaktifkan admin di menu Pengguna.
-- Profil anak terpisah dan sinkronisasi pengaturan/bintang antar perangkat (masih per perangkat).
+- Profil anak terpisah dan sinkronisasi pengaturan/bintang/karya antar perangkat (masih per perangkat).
