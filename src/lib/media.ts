@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { installPolyfills } from "./polyfills";
 
 /**
  * Konten dapat berupa gambar (SVG/PNG/JPG/WebP) atau PDF.
@@ -13,8 +14,9 @@ export function isPdf(url: string | null | undefined): boolean {
 }
 
 async function renderPdf(url: string, maxSide: number): Promise<HTMLCanvasElement> {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+  installPolyfills();
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.compat.mjs";
   const data = url.startsWith("data:") ? dataUrlToBytes(url) : undefined;
   const task = pdfjs.getDocument(data ? { data } : { url });
   const doc = await task.promise;
@@ -55,7 +57,8 @@ export function loadImage(url: string): Promise<HTMLImageElement> {
 
 /** Gambar atau PDF → kanvas dengan sisi terpanjang `maxSide` */
 export async function rasterize(url: string, maxSide = 1600): Promise<HTMLCanvasElement> {
-  if (isPdf(url)) return renderPdf(url, maxSide);
+  // HP dengan memori kecil kadang gagal merender kanvas besar: coba lagi lebih kecil
+  if (isPdf(url)) return renderPdf(url, maxSide).catch(() => renderPdf(url, Math.min(maxSide, 1000)));
   const img = await loadImage(url);
   const w = img.naturalWidth || 1000;
   const h = img.naturalHeight || 1000;
@@ -182,8 +185,9 @@ export function usePdfSlides(url: string | null | undefined, current: number, ma
     let alive = true;
     let close = () => {};
     (async () => {
-      const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+      installPolyfills();
+      const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.compat.mjs";
       const data = url.startsWith("data:") ? dataUrlToBytes(url) : undefined;
       const task = pdfjs.getDocument(data ? { data } : { url });
       close = () => void task.destroy();
