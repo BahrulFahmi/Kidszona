@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Dunia Main & Kreasi",
-    short_name: "Dunia Main",
+    name: "Kidszona",
+    short_name: "Kidszona",
     description: "Tempat bermain dan berkreasi yang aman untuk anak 3–9 tahun.",
     start_url: "/",
     display: "standalone",

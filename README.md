@@ -1,4 +1,4 @@
-# Dunia Main & Kreasi
+# Kidszona
 
 Web playground berlangganan untuk anak 3–9 tahun. Next.js 16 (App Router), Tailwind CSS 4, Supabase (Auth, Postgres, Storage).
 

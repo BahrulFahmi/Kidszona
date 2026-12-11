@@ -9,6 +9,7 @@ import { repo } from "@/lib/repo";
 import { useSettings, type Settings } from "@/lib/settings";
 import { isPremiumProfile, type AgeGroup } from "@/lib/types";
 import { Avatar } from "./app-shell";
+import { ActivityReport } from "./activity-report";
 import { AccountPrivacy } from "./delete-account";
 import { ParentalGate } from "./parental-gate";
 import { Badge, Button, Field, Panel, inputCls } from "./ui";
@@ -86,6 +87,8 @@ function ParentDashboard() {
         <Stat icon={<Trophy size={18} />} label="Aktivitas selesai" value={s.completed} tone="#52B788" />
         <Stat icon={<Timer size={18} />} label="Batas waktu layar" value={s.screenLimit ? `${s.screenLimit} mnt` : "—"} tone="#2EC4B6" />
       </div>
+
+      <ActivityReport />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="Pengaturan anak" description="Berlaku di perangkat ini.">

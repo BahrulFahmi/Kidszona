@@ -14,7 +14,7 @@ export function DeletedNotice() {
   if (!show) return null;
   return (
     <div role="status" className="mx-auto mt-4 flex max-w-3xl items-center gap-3 rounded-2xl border border-mint/40 bg-mint/10 px-4 py-3 text-sm font-bold text-navy">
-      Akun dan data Anda sudah dihapus. Terima kasih telah menggunakan Dunia Main & Kreasi.
+      Akun dan data Anda sudah dihapus. Terima kasih telah menggunakan Kidszona.
       <button type="button" onClick={() => setShow(false)} className="ml-auto cursor-pointer rounded-lg px-2 py-1 hover:bg-white/60" aria-label="Tutup">
         ✕
       </button>

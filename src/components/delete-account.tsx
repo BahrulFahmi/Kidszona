@@ -3,12 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { FileText, ShieldCheck, Trash2 } from "lucide-react";
+import { ACTIVITY_LOG_KEY } from "@/lib/activity-log";
 import { useAuth } from "@/lib/auth";
 import { deleteAllDrafts } from "@/lib/drafts";
 import { repo } from "@/lib/repo";
+import { HelpButton } from "./help-button";
 import { Button, Modal, Panel, inputCls } from "./ui";
 
-const LOCAL_KEYS = ["dmk.settings.v1", "dmk.session.start"];
+const LOCAL_KEYS = ["dmk.settings.v1", "dmk.session.start", ACTIVITY_LOG_KEY];
 
 /** Akun & privasi: tautan dokumen hukum dan hapus akun beserta semua data */
 export function AccountPrivacy() {
@@ -43,6 +45,7 @@ export function AccountPrivacy() {
         <Link href="/syarat" target="_blank" className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-bold hover:bg-mist">
           <FileText size={16} /> Syarat Layanan
         </Link>
+        <HelpButton />
         <button
           type="button"
           onClick={() => {
@@ -64,7 +67,7 @@ export function AccountPrivacy() {
               Akun <strong>{profile?.email}</strong> beserta nama dan status paket, termasuk sisa masa Premium.
             </li>
             <li>Semua karya dan draf anak di perangkat ini.</li>
-            <li>Pengaturan di perangkat ini (bintang, batas waktu layar, suara).</li>
+            <li>Pengaturan dan riwayat bermain di perangkat ini (bintang, batas waktu layar, suara, laporan aktivitas).</li>
           </ul>
           <p className="text-muted">Karya di perangkat lain tidak ikut terhapus sampai data situs di perangkat tersebut dibersihkan.</p>
           <label className="flex flex-col gap-1.5">

@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Crown } from "lucide-react";
+import { startVisit } from "@/lib/activity-log";
 import { useCatalog } from "@/lib/catalog";
 import { useLeaveGuard } from "@/lib/confirm";
 import { repo } from "@/lib/repo";
@@ -31,6 +32,14 @@ export function ActivityPlayer() {
       alive = false;
     };
   }, [id]);
+
+  // Catat waktu bermain untuk laporan orang tua (disimpan di perangkat)
+  const loadedActivity = state.id === id ? state.activity : null;
+  const loadedEngine = loadedActivity ? categories.find((c) => c.slug === loadedActivity.category)?.engine : undefined;
+  useEffect(() => {
+    if (!loadedActivity || !loadedEngine) return;
+    return startVisit({ id: loadedActivity.id, title: loadedActivity.title, engine: loadedEngine });
+  }, [loadedActivity, loadedEngine]);
 
   const loading = !!id && (state.id !== id || state.status === "loading" || catStatus === "loading");
   if (loading) {

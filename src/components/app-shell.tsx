@@ -111,7 +111,7 @@ function KidLogo({ compact }: { compact: boolean }) {
         🦖
       </span>
       <span className={`truncate font-display text-[22px] font-semibold leading-none text-navy ${compact ? "hidden xl:block" : "hidden sm:block"}`}>
-        <span className="text-berry">Dunia Main</span> <span className="text-tangerine">&amp;</span> <span className="text-turquoise">Kreasi</span>
+        <span className="text-berry">Kids</span><span className="text-turquoise">zona</span>
       </span>
     </GuardedLink>
   );

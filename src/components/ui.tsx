@@ -186,7 +186,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
       </span>
       {!compact && (
         <span className="font-display text-lg font-semibold leading-none">
-          Dunia Main<span className="text-tangerine"> & </span>Kreasi
+          Kids<span className="text-turquoise">zona</span>
         </span>
       )}
     </GuardedLink>

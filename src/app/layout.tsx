@@ -10,9 +10,9 @@ const nunito = Nunito({ variable: "--font-nunito", subsets: ["latin"] });
 const fredoka = Fredoka({ variable: "--font-fredoka", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Dunia Main & Kreasi", template: "%s · Dunia Main & Kreasi" },
+  title: { default: "Kidszona — Main & Berkreasi untuk Anak", template: "%s · Kidszona" },
   description: "Ruang bermain dan berkreasi digital yang aman untuk anak 3–9 tahun: menggambar, mewarnai, menulis, dan game edukatif.",
-  appleWebApp: { capable: true, title: "Dunia Main", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Kidszona", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

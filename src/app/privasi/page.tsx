@@ -35,6 +35,7 @@ export default function Page() {
         <ul>
           <li>Karya dan draf anak (penyimpanan IndexedDB browser).</li>
           <li>Pengaturan: suara, filter usia, batas waktu layar, jumlah bintang dan aktivitas selesai (localStorage browser).</li>
+          <li>Riwayat bermain untuk laporan orang tua: aktivitas yang dibuka, lama bermain, dan status selesai, disimpan 60 hari (localStorage browser).</li>
         </ul>
         <p>
           <strong>Data teknis</strong>: alamat IP, jenis browser, dan waktu akses dicatat sementara oleh penyedia hosting dan database untuk keamanan serta

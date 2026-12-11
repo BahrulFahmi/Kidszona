@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { RotateCcw } from "lucide-react";
 import { play } from "@/lib/sound";
+import { markVisitDone } from "@/lib/activity-log";
 import { useSettings } from "@/lib/settings";
 import { Button, ButtonLink } from "./ui";
 
@@ -69,6 +70,7 @@ export function Celebration({ open, stars = 1, message = "Hebat sekali!", onAgai
     if (open && !given.current) {
       given.current = true;
       addStars(stars);
+      markVisitDone();
       play("clap");
     }
     if (!open) given.current = false;
