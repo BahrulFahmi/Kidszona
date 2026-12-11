@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" stroke="#1D3557" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <circle cx="500" cy="95" r="50" fill="none"/>
+  <path d="M0 470 Q150 430 300 470 T600 460 L600 600 L0 600 Z" fill="none"/>
+  <path d="M40 470 Q55 400 80 470 Z" fill="none"/>
+  <path d="M520 465 Q540 380 565 462 Z" fill="none"/>
+  <!-- ekor & badan -->
+  <path d="M95 360 Q150 330 210 300 Q250 250 320 240 Q360 238 380 260 L395 330 Q400 400 340 420 Q260 440 200 400 Q150 390 95 360 Z" fill="none"/>
+  <!-- perut -->
+  <path d="M250 390 Q300 420 350 405 Q380 390 385 350 Q340 380 250 390 Z" fill="none"/>
+  <!-- duri punggung -->
+  <path d="M220 292 L235 262 L250 282 L268 250 L282 268 L300 240 L312 252" fill="none"/>
+  <!-- kepala -->
+  <path d="M340 250 Q340 160 420 150 Q500 145 520 190 Q530 220 500 235 L455 240 Q470 258 450 270 Q410 280 385 268 Z" fill="none"/>
+  <circle cx="440" cy="185" r="14" fill="none"/>
+  <circle cx="444" cy="185" r="6" fill="#1D3557"/>
+  <path d="M465 238 L470 228 L476 238 L482 228 L488 236" fill="none" stroke-width="3"/>
+  <!-- lengan kecil -->
+  <path d="M385 300 Q420 300 425 318 Q412 320 400 316 Q395 326 385 322 Z" fill="none"/>
+  <!-- kaki -->
+  <path d="M230 400 L220 470 L265 470 L270 410 Z" fill="none"/>
+  <path d="M320 410 L322 470 L368 470 L360 400 Z" fill="none"/>
+  <!-- bintik -->
+  <circle cx="270" cy="320" r="16" fill="none"/>
+  <circle cx="320" cy="300" r="11" fill="none"/>
+  <circle cx="230" cy="345" r="10" fill="none"/>
+</svg>

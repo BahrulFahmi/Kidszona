@@ -1,0 +1,99 @@
+"use client";
+
+import { useState } from "react";
+import { Search } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { repo, type UserPatch } from "@/lib/repo";
+import type { Plan, Profile, Role } from "@/lib/types";
+import { Avatar } from "../app-shell";
+import { Spinner, inputCls } from "../ui";
+import { PageHeader } from "./admin-shell";
+import { useAdminData } from "./admin-utils";
+
+const loadUsers = () => repo.listUsers();
+
+export function UserAdmin() {
+  const { data, error, reload } = useAdminData(loadUsers);
+  const { profile: me, refresh } = useAuth();
+  const [q, setQ] = useState("");
+  const [saving, setSaving] = useState<string | null>(null);
+
+  if (error) return <p className="text-sm text-red-600">{error}</p>;
+  if (!data) return <Spinner />;
+
+  const patch = async (u: Profile, p: UserPatch) => {
+    if (p.role === "parent" && u.id === me?.id && !confirm("Cabut hak admin dari akun Anda sendiri? Anda akan kehilangan akses panel ini.")) return;
+    setSaving(u.id);
+    try {
+      await repo.updateUser(u.id, p);
+      reload();
+      if (u.id === me?.id) await refresh();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Gagal menyimpan");
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const rows = data.filter((u) => `${u.full_name} ${u.email}`.toLowerCase().includes(q.trim().toLowerCase()));
+
+  return (
+    <>
+      <PageHeader title="Pengguna" description="Kelola peran admin dan paket langganan keluarga." />
+      <div className="relative mb-4 w-full sm:w-72">
+        <Search size={16} className="absolute left-3 top-3 text-muted" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama atau email…" className={`${inputCls} pl-9`} />
+      </div>
+      <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className="border-b border-line bg-mist/60 text-left text-xs font-extrabold uppercase tracking-wider text-muted">
+            <tr>
+              <th className="px-4 py-3">Pengguna</th>
+              <th className="px-4 py-3">Peran</th>
+              <th className="px-4 py-3">Paket</th>
+              <th className="px-4 py-3">Premium sampai</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((u) => (
+              <tr key={u.id} className={saving === u.id ? "opacity-50" : ""}>
+                <td className="px-4 py-2.5">
+                  <div className="flex items-center gap-3">
+                    <Avatar profile={u} size={34} />
+                    <div className="min-w-0">
+                      <p className="truncate font-bold">{u.full_name || "—"}</p>
+                      <p className="truncate text-xs text-muted">{u.email}</p>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-4 py-2.5">
+                  <select value={u.role} onChange={(e) => patch(u, { role: e.target.value as Role })} className={`${inputCls} h-9 w-32`} aria-label="Peran">
+                    <option value="parent">Orang tua</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </td>
+                <td className="px-4 py-2.5">
+                  <select value={u.plan} onChange={(e) => patch(u, { plan: e.target.value as Plan })} className={`${inputCls} h-9 w-32`} aria-label="Paket">
+                    <option value="free">Gratis</option>
+                    <option value="premium">Premium</option>
+                  </select>
+                </td>
+                <td className="px-4 py-2.5">
+                  <input
+                    type="date"
+                    value={u.premium_until ? u.premium_until.slice(0, 10) : ""}
+                    onChange={(e) => patch(u, { premium_until: e.target.value ? new Date(`${e.target.value}T23:59:59`).toISOString() : null })}
+                    disabled={u.plan !== "premium"}
+                    className={`${inputCls} h-9 w-40 disabled:opacity-40`}
+                    aria-label="Premium berlaku sampai"
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-xs text-muted">Kosongkan tanggal untuk Premium tanpa batas waktu. Perubahan peran dan paket hanya bisa dilakukan admin (dijaga di database).</p>
+    </>
+  );
+}

@@ -1,0 +1,110 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { RotateCcw } from "lucide-react";
+import { play } from "@/lib/sound";
+import { useSettings } from "@/lib/settings";
+import { Button, ButtonLink } from "./ui";
+
+const COLORS = ["#FF8A3D", "#2EC4B6", "#FFD166", "#FF5D8F", "#52B788", "#8338EC"];
+
+function Confetti() {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    const g = canvas?.getContext("2d");
+    if (!canvas || !g) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    g.scale(dpr, dpr);
+
+    const bits = Array.from({ length: 120 }, () => ({
+      x: w / 2 + (Math.random() - 0.5) * 100,
+      y: h * 0.45,
+      vx: (Math.random() - 0.5) * 14,
+      vy: -Math.random() * 14 - 5,
+      r: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 0.3,
+      s: Math.random() * 6 + 5,
+      c: COLORS[Math.floor(Math.random() * COLORS.length)],
+    }));
+
+    let raf = 0;
+    const start = performance.now();
+    const tick = (t: number) => {
+      g.clearRect(0, 0, w, h);
+      for (const b of bits) {
+        b.vy += 0.32;
+        b.vx *= 0.99;
+        b.x += b.vx;
+        b.y += b.vy;
+        b.r += b.vr;
+        g.save();
+        g.translate(b.x, b.y);
+        g.rotate(b.r);
+        g.fillStyle = b.c;
+        g.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2);
+        g.restore();
+      }
+      if (t - start < 3500) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return <canvas ref={ref} className="pointer-events-none fixed inset-0 z-50 h-full w-full" aria-hidden />;
+}
+
+/** Layar perayaan; memberi bintang sekali saat muncul. */
+export function Celebration({ open, stars = 1, message = "Hebat sekali!", onAgain }: { open: boolean; stars?: number; message?: string; onAgain?: () => void }) {
+  const { addStars } = useSettings();
+  const given = useRef(false);
+
+  useEffect(() => {
+    if (open && !given.current) {
+      given.current = true;
+      addStars(stars);
+      play("clap");
+    }
+    if (!open) given.current = false;
+  }, [open, stars, addStars]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div className="print-hide fixed inset-0 z-40 grid place-items-center bg-navy/40 p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="dialog" aria-label={message}>
+          <Confetti />
+          <motion.div
+            initial={{ scale: 0.7, y: 20 }}
+            animate={{ scale: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 320, damping: 18 }}
+            className="relative z-50 w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl"
+          >
+            <div className="flex justify-center gap-1 text-4xl" aria-hidden>
+              {Array.from({ length: stars }, (_, i) => (
+                <motion.span key={i} initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.15 + i * 0.12, type: "spring", stiffness: 400, damping: 12 }}>
+                  ⭐
+                </motion.span>
+              ))}
+            </div>
+            <p className="mt-2 font-display text-2xl font-semibold">{message}</p>
+            <p className="text-sm text-muted">+{stars} bintang</p>
+            <div className="mt-5 flex justify-center gap-2">
+              {onAgain && (
+                <Button variant="secondary" onClick={onAgain}>
+                  <RotateCcw size={16} /> Lagi
+                </Button>
+              )}
+              <ButtonLink href="/dunia">Pilih aktivitas lain</ButtonLink>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

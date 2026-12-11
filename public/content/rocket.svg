@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" stroke="#1D3557" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M90 90 l12 26 28 4 -20 20 5 28 -25 -13 -25 13 5 -28 -20 -20 28 -4 Z" fill="none"/>
+  <path d="M500 420 l9 19 21 3 -15 15 4 21 -19 -10 -19 10 4 -21 -15 -15 21 -3 Z" fill="none"/>
+  <circle cx="490" cy="120" r="55" fill="none"/>
+  <ellipse cx="490" cy="120" rx="85" ry="18" fill="none"/>
+  <!-- api -->
+  <path d="M255 440 Q240 500 300 565 Q360 500 345 440 Z" fill="none"/>
+  <path d="M275 440 Q270 490 300 525 Q330 490 325 440 Z" fill="none"/>
+  <!-- sayap -->
+  <path d="M230 330 L160 420 L170 450 L235 420 Z" fill="none"/>
+  <path d="M370 330 L440 420 L430 450 L365 420 Z" fill="none"/>
+  <!-- badan -->
+  <path d="M300 60 Q380 140 375 300 L370 440 L230 440 L225 300 Q220 140 300 60 Z" fill="none"/>
+  <!-- ujung -->
+  <path d="M300 60 Q345 105 360 160 L240 160 Q255 105 300 60 Z" fill="none"/>
+  <!-- jendela -->
+  <circle cx="300" cy="250" r="45" fill="none"/>
+  <circle cx="300" cy="250" r="30" fill="none"/>
+  <!-- sabuk -->
+  <rect x="228" y="355" width="144" height="30" fill="none"/>
+  <path d="M290 440 L290 330 L310 330 L310 440 Z" fill="none"/>
+</svg>
