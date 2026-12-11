@@ -117,8 +117,11 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
         return { items };
       }
       case "memory": {
+        const missing = memoryItems.findIndex((m) => !m.name.trim() || !(m.emoji?.trim() || m.image_url));
+        if (missing >= 0 && memoryItems.length > 1)
+          throw new Error(`Kartu ${missing + 1} belum lengkap: isi kolom Nama dan emoji atau gambar.`);
         const items = memoryItems.filter((m) => m.name.trim() && (m.emoji?.trim() || m.image_url));
-        if (items.length < 2) throw new Error("Game memori butuh minimal 2 item (nama + emoji/gambar).");
+        if (items.length < 2) throw new Error("Game memori butuh minimal 2 item lengkap (Nama + emoji/gambar).");
         const ready = await Promise.all(
           items.map(async (m) => clean({ ...m, name: m.name.trim(), image_url: await pdfToImage(m.image_url, "memory") })),
         );
@@ -146,8 +149,11 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
         return clean({ pages, moral: moral.trim() || undefined });
       }
       case "flashcard": {
+        const missing = flashItems.findIndex((m) => !m.name.trim() || !(m.emoji?.trim() || m.image_url));
+        if (missing >= 0 && flashItems.length > 1)
+          throw new Error(`Kartu ${missing + 1} belum lengkap: isi kolom Nama dan emoji atau gambar.`);
         const items = flashItems.filter((m) => m.name.trim() && (m.emoji?.trim() || m.image_url));
-        if (items.length < 2) throw new Error("Butuh minimal 2 kartu (nama + emoji/gambar).");
+        if (items.length < 2) throw new Error("Butuh minimal 2 kartu lengkap (Nama + emoji/gambar).");
         return {
           items: await Promise.all(
             items.map(async (m) => clean({ ...m, name: m.name.trim(), image_url: await pdfToImage(m.image_url, "flashcard") })),
@@ -402,15 +408,20 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
             <p className="text-sm font-bold">Kartu</p>
             {flashItems.map((m, i) => (
               <div key={i} className="space-y-2 rounded-xl border border-line bg-white p-3">
-                <div className="flex items-center gap-2">
-                  <input
-                    value={m.emoji ?? ""}
-                    onChange={(e) => setFlash(i, { emoji: e.target.value })}
-                    className={`${inputCls} w-16 shrink-0 text-center text-lg`}
-                    placeholder="🐱"
-                    aria-label="Emoji"
-                  />
-                  <input value={m.name} onChange={(e) => setFlash(i, { name: e.target.value })} className={inputCls} placeholder="Nama, mis. Kucing" aria-label="Nama" />
+                <div className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-end gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-bold text-muted">Emoji</span>
+                    <input
+                      value={m.emoji ?? ""}
+                      onChange={(e) => setFlash(i, { emoji: e.target.value })}
+                      className={`${inputCls} text-center text-lg`}
+                      placeholder="🐱"
+                    />
+                  </label>
+                  <label className="flex min-w-0 flex-col gap-1">
+                    <span className="text-xs font-bold text-muted">Nama kartu {i + 1} (wajib)</span>
+                    <input value={m.name} onChange={(e) => setFlash(i, { name: e.target.value })} className={inputCls} placeholder="Nama, mis. Kucing" />
+                  </label>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -422,14 +433,14 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
                   </Button>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <input value={m.sound ?? ""} onChange={(e) => setFlash(i, { sound: e.target.value })} className={inputCls} placeholder="Bunyi, mis. Meong!" aria-label="Bunyi" />
-                  <input
-                    value={m.fact ?? ""}
-                    onChange={(e) => setFlash(i, { fact: e.target.value })}
-                    className={inputCls}
-                    placeholder="Fakta singkat, mis. Kucing suka tidur siang."
-                    aria-label="Fakta"
-                  />
+                  <label className="flex min-w-0 flex-col gap-1">
+                    <span className="text-xs font-bold text-muted">Bunyi (opsional)</span>
+                    <input value={m.sound ?? ""} onChange={(e) => setFlash(i, { sound: e.target.value })} className={inputCls} placeholder="mis. Meong!" />
+                  </label>
+                  <label className="flex min-w-0 flex-col gap-1">
+                    <span className="text-xs font-bold text-muted">Fakta singkat (opsional)</span>
+                    <input value={m.fact ?? ""} onChange={(e) => setFlash(i, { fact: e.target.value })} className={inputCls} placeholder="mis. Mangga rasanya manis." />
+                  </label>
                 </div>
                 <AssetInput value={m.image_url ?? ""} onChange={(v) => setFlash(i, { image_url: v || undefined })} folder="flashcard" />
                 <AudioInput value={m.audio_url ?? ""} onChange={(v) => setFlash(i, { audio_url: v || undefined })} folder="audio/flashcard" />
@@ -447,15 +458,20 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
             <p className="text-sm font-bold">Pasangan kartu</p>
             {memoryItems.map((m, i) => (
               <div key={i} className="space-y-2 rounded-xl border border-line bg-white p-3">
-                <div className="flex items-center gap-2">
-                  <input
-                    value={m.emoji ?? ""}
-                    onChange={(e) => setMemory(i, { emoji: e.target.value })}
-                    className={`${inputCls} w-16 shrink-0 text-center text-lg`}
-                    placeholder="🐱"
-                    aria-label="Emoji"
-                  />
-                  <input value={m.name} onChange={(e) => setMemory(i, { name: e.target.value })} className={inputCls} placeholder="Nama benda (dilafalkan)" aria-label="Nama" />
+                <div className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-end gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-bold text-muted">Emoji</span>
+                    <input
+                      value={m.emoji ?? ""}
+                      onChange={(e) => setMemory(i, { emoji: e.target.value })}
+                      className={`${inputCls} text-center text-lg`}
+                      placeholder="🐱"
+                    />
+                  </label>
+                  <label className="flex min-w-0 flex-col gap-1">
+                    <span className="text-xs font-bold text-muted">Nama kartu {i + 1} (wajib)</span>
+                    <input value={m.name} onChange={(e) => setMemory(i, { name: e.target.value })} className={inputCls} placeholder="Nama benda (dilafalkan)" />
+                  </label>
                   <Button
                     variant="ghost"
                     size="sm"
