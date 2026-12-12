@@ -6,9 +6,9 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import { useCatalog } from "@/lib/catalog";
 import { ageMatches, useSettings } from "@/lib/settings";
-import { engineArt } from "@/lib/kid-ui";
 import { ContentGrid, GridSkeleton } from "./content-grid";
 import { inputCls } from "./ui";
+import { EngineIcon } from "./engine-icon";
 
 export function CategoryView() {
   const params = useSearchParams();
@@ -49,11 +49,11 @@ export function CategoryView() {
       >
         {category && (
           <>
-            <span className="absolute -right-4 -top-6 text-[130px] leading-none opacity-20" aria-hidden>
-              {engineArt(category.engine).emoji}
+            <span className="absolute -right-6 -top-8 rotate-12 opacity-20">
+              <EngineIcon name={category.engine} size={160} />
             </span>
-            <span className="relative grid h-16 w-16 place-items-center rounded-2xl border-[2.5px] border-navy bg-white text-4xl shadow-[0_3px_0_var(--color-navy)]" aria-hidden>
-              {engineArt(category.engine).emoji}
+            <span className="relative grid h-16 w-16 place-items-center rounded-2xl border-[2.5px] border-navy bg-white shadow-[0_3px_0_var(--color-navy)]">
+              <EngineIcon name={category.engine} size={46} />
             </span>
           </>
         )}

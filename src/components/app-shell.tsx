@@ -8,10 +8,10 @@ import { CatalogProvider, useCatalog } from "@/lib/catalog";
 import { GuardedLink, useConfirm } from "@/lib/confirm";
 import { useSettings } from "@/lib/settings";
 import { play } from "@/lib/sound";
-import { engineArt } from "@/lib/kid-ui";
 import type { Profile } from "@/lib/types";
 import { ScreenTimeGuard } from "./screen-time";
 import { Spinner } from "./ui";
+import { EngineIcon, type IconName } from "./engine-icon";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { profile, loading } = useAuth();
@@ -124,9 +124,9 @@ function BottomDock() {
   const { categories } = useCatalog();
   const activeCat = pathname === "/dunia/kategori" ? params.get("k") : null;
   const items = [
-    { href: "/dunia", emoji: "🏠", label: "Beranda", active: pathname === "/dunia" },
-    ...categories.map((c) => ({ href: `/dunia/kategori?k=${encodeURIComponent(c.slug)}`, emoji: engineArt(c.engine).emoji, label: c.name, active: activeCat === c.slug })),
-    { href: "/dunia/karyaku", emoji: "🖼️", label: "Galeri", active: pathname === "/dunia/karyaku" },
+    { href: "/dunia", icon: "home" as IconName, label: "Beranda", active: pathname === "/dunia" },
+    ...categories.map((c) => ({ href: `/dunia/kategori?k=${encodeURIComponent(c.slug)}`, icon: c.engine as IconName, label: c.name, active: activeCat === c.slug })),
+    { href: "/dunia/karyaku", icon: "gallery" as IconName, label: "Galeri", active: pathname === "/dunia/karyaku" },
   ];
   return (
     <nav className="print-hide fixed inset-x-0 bottom-0 z-30 flex justify-center px-2 pb-2 sm:pb-3" aria-label="Menu utama">
@@ -141,8 +141,8 @@ function BottomDock() {
               it.active ? "bg-turquoise text-white shadow-[inset_0_-3px_0_rgba(0,0,0,.15)]" : "text-navy hover:bg-[#FFF1DE]"
             }`}
           >
-            <span className={`text-[28px] leading-none transition ${it.active ? "scale-110" : ""}`} aria-hidden>
-              {it.emoji}
+            <span className={`grid h-9 w-9 place-items-center rounded-xl transition ${it.active ? "scale-110 bg-white" : ""}`}>
+              <EngineIcon name={it.icon} size={30} />
             </span>
             <span className="max-w-[84px] truncate font-display text-[13px] font-semibold">{it.label}</span>
           </GuardedLink>

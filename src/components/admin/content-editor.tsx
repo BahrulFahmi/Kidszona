@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { engineArt } from "@/lib/kid-ui";
 import { canvasToFile, downscale, isPdf, rasterize } from "@/lib/media";
 import { repo } from "@/lib/repo";
 import { PALETTE } from "@/lib/sample-data";
@@ -20,6 +19,7 @@ import {
 } from "@/lib/types";
 import { Button, Field, Thumb, inputCls } from "../ui";
 import { AssetInput, AudioInput, Choice, fromLocalInput, toLocalInput } from "./admin-utils";
+import { EngineIcon } from "../engine-icon";
 
 interface Props {
   initial: Activity | null;
@@ -236,7 +236,7 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
               setCategory(v);
               setSubId("");
             }}
-            options={categories.map((c) => ({ value: c.slug, label: c.name, icon: <span aria-hidden>{engineArt(c.engine).emoji}</span> }))}
+            options={categories.map((c) => ({ value: c.slug, label: c.name, icon: <EngineIcon name={c.engine} size={20} /> }))}
           />
         </Group>
         <Group label="Sub kategori" hint={subs.length ? "Opsional" : "Belum ada sub kategori. Tambahkan di menu Kategori menu."}>

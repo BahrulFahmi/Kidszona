@@ -2,59 +2,53 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { EngineIcon } from "../engine-icon";
 
 const ITEMS = [
   {
-    emoji: "🎨",
-    art: "🐘🖌️",
+    engine: "coloring" as const,
     title: "Mewarnai",
     color: "#2EC4B6",
     text: "Gambar bertema dengan krayon, spidol, kuas, ember cat, dan contoh warna yang bisa diperbesar.",
     skills: ["Motorik halus", "Mengenal warna", "Fokus"],
   },
   {
-    emoji: "🖍️",
-    art: "🌈☁️",
+    engine: "drawing" as const,
     title: "Menggambar",
     color: "#FF5D8F",
     text: "Kanvas bebas dengan stiker dan zoom. Karya tersimpan otomatis dan bisa dicetak berwarna.",
     skills: ["Kreativitas", "Ekspresi diri", "Koordinasi mata–tangan"],
   },
   {
-    emoji: "✏️",
-    art: "🅰️🅱️",
+    engine: "writing" as const,
     title: "Menulis",
     color: "#8338EC",
     text: "Menebalkan huruf, angka, dan kata dengan panduan arah goresan.",
     skills: ["Pra-menulis", "Huruf & angka", "Arah goresan"],
   },
   {
-    emoji: "📚",
-    art: "🐰🥕",
+    engine: "story" as const,
     title: "Cerita Anak",
     color: "#FF8A3D",
     text: "Buku cerita bergambar yang dibacakan, halaman demi halaman, dengan pesan moral di akhir.",
     skills: ["Kosakata", "Menyimak", "Nilai kebaikan"],
   },
   {
-    emoji: "🐾",
-    art: "🐮🍎",
+    engine: "flashcard" as const,
     title: "Mengenal",
     color: "#4CC9F0",
     text: "Kartu hewan, buah, sayur, dan kendaraan dengan suara, lalu kuis tebak gambar.",
     skills: ["Kosakata", "Pengetahuan sekitar", "Daya ingat"],
   },
   {
-    emoji: "🧩",
-    art: "🧩🦕",
+    engine: "puzzle" as const,
     title: "Puzzle",
     color: "#52B788",
     text: "Susun gambar 4, 9, atau 16 potong sesuai kemampuan anak.",
     skills: ["Pemecahan masalah", "Logika ruang", "Kesabaran"],
   },
   {
-    emoji: "🃏",
-    art: "🐱🐱",
+    engine: "memory" as const,
     title: "Game Memori",
     color: "#FFB703",
     text: "Cari pasangan kartu yang sama sambil mendengar nama bendanya.",
@@ -92,8 +86,8 @@ export function ActivityShowcase() {
                 on ? "border-navy bg-white shadow-[0_4px_0_var(--color-navy)]" : "border-transparent bg-white/60 hover:bg-white"
               }`}
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-2xl" style={{ background: `color-mix(in srgb, ${x.color} 20%, white)` }}>
-                {x.emoji}
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${x.color} 20%, white)` }}>
+                <EngineIcon name={x.engine} size={34} />
               </span>
               <span className="font-display text-lg font-semibold">{x.title}</span>
               {on && auto && (
@@ -135,12 +129,12 @@ export function ActivityShowcase() {
               ))}
               <motion.span
                 aria-hidden
-                className="relative whitespace-nowrap text-[88px] leading-none drop-shadow-[0_14px_14px_rgba(0,0,0,.15)] sm:text-[104px]"
+                className="relative drop-shadow-[0_14px_14px_rgba(0,0,0,.15)]"
                 initial={{ scale: 0.5, rotate: -10 }}
                 animate={{ scale: [1, 1.06, 1], rotate: [0, -3, 3, 0] }}
                 transition={{ scale: { duration: 2.4, repeat: Infinity }, rotate: { duration: 3, repeat: Infinity } }}
               >
-                {it.art}
+                <EngineIcon name={it.engine} size={150} />
               </motion.span>
             </div>
             <div className="p-6">

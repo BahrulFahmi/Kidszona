@@ -11,6 +11,7 @@ import { play } from "@/lib/sound";
 import { isPremiumProfile, type CategoryRow } from "@/lib/types";
 import { ContentGrid, GridSkeleton } from "./content-grid";
 import { DraftCard } from "./karya";
+import { EngineIcon } from "./engine-icon";
 
 export function KidHome() {
   const { profile } = useAuth();
@@ -138,7 +139,7 @@ function ActivityTile({ category: c, count, isNewCat, tilt }: { category: Catego
         style={{ background: `color-mix(in srgb, ${c.color} 18%, white)`, transform: `rotate(${tilt * 3}deg)` }}
         aria-hidden
       >
-        <span className="whitespace-nowrap text-[40px] tracking-[-0.1em]">{art.art}</span>
+        <EngineIcon name={c.engine} size={78} className="drop-shadow-[0_6px_6px_rgba(29,53,87,.18)]" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
         <span className="font-display text-[22px] font-semibold leading-tight">{c.name}</span>

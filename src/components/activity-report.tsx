@@ -4,9 +4,9 @@ import { useMemo, useState } from "react";
 import { Check, Clock, PlayCircle, Trophy } from "lucide-react";
 import { clearActivityLog, useActivityLog, type Visit } from "@/lib/activity-log";
 import { useConfirm } from "@/lib/confirm";
-import { engineArt } from "@/lib/kid-ui";
 import type { Engine } from "@/lib/types";
 import { Button, Panel } from "./ui";
+import { EngineIcon } from "./engine-icon";
 
 const ENGINE_NAME: Record<Engine, string> = {
   drawing: "Menggambar",
@@ -134,7 +134,7 @@ export function ActivityReport() {
                   {r.engines.slice(0, 5).map(([engine, v]) => (
                     <li key={engine} className="text-sm">
                       <div className="mb-1 flex items-center gap-2">
-                        <span aria-hidden>{engineArt(engine).emoji}</span>
+                        <EngineIcon name={engine} size={22} />
                         <span className="mr-auto font-bold">{ENGINE_NAME[engine]}</span>
                         <span className="tabular-nums text-muted">
                           {dur(v.ms)} · {v.n}×
@@ -158,9 +158,7 @@ export function ActivityReport() {
             <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
               {r.recent.map((v: Visit) => (
                 <li key={`${v.id}-${v.at}`} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-                  <span className="text-xl" aria-hidden>
-                    {engineArt(v.engine).emoji}
-                  </span>
+                  <EngineIcon name={v.engine} size={30} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold">{v.title}</span>
                     <span className="text-xs text-muted">
