@@ -83,22 +83,22 @@ export function LoginForm() {
   };
 
   return (
-    <main className="relative grid min-h-screen flex-1 overflow-x-clip lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+    <main className="relative grid min-h-dvh flex-1 overflow-x-clip lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <span className="pointer-events-none absolute -left-24 top-10 -z-10 h-80 w-80 rounded-full bg-tangerine/20 blur-3xl" aria-hidden />
       <span className="pointer-events-none absolute -right-20 bottom-0 -z-10 h-96 w-96 rounded-full bg-turquoise/20 blur-3xl" aria-hidden />
-      <aside className="relative hidden flex-col p-10 lg:flex">
+      <aside className="relative hidden flex-col px-10 py-6 lg:flex">
         <div className="self-start">
           <Logo />
         </div>
-        <div className="my-auto py-6">
+        <div className="my-auto py-4">
           <span className="inline-flex items-center gap-2 rounded-full border-2 border-navy bg-buttercup px-3.5 py-1 font-display text-sm font-semibold shadow-[0_3px_0_var(--color-navy)]">
             ✨ Untuk anak 3–9 tahun
           </span>
-          <h2 className="mt-4 max-w-md font-display text-4xl font-semibold leading-tight">Tempat anak berkreasi dengan aman setiap hari.</h2>
-          <div className="mt-6 max-w-[400px]">
+          <h2 className="mt-3 max-w-md font-display text-[34px] font-semibold leading-tight">Tempat anak berkreasi dengan aman setiap hari.</h2>
+          <div className="mt-5 w-[min(400px,calc((100dvh-330px)*0.95))]">
             <HeroDemo />
           </div>
-          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
+          <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
             {["Tanpa iklan", "Tanpa obrolan", "Kontrol orang tua"].map((t) => (
               <li key={t} className="inline-flex items-center gap-1.5">
                 <span className="grid h-5 w-5 place-items-center rounded-full bg-mint text-white">
@@ -111,61 +111,58 @@ export function LoginForm() {
         </div>
       </aside>
 
-      <section className="flex items-center justify-center p-4 sm:p-6">
-        <div className="chunk w-full max-w-md rounded-[32px] p-6 sm:p-8">
-          <div className="mb-6 lg:hidden">
+      <section className="flex items-center justify-center p-3 sm:p-5">
+        <div className="chunk w-full max-w-md rounded-[28px] p-5 sm:p-6">
+          <div className="mb-3 lg:hidden">
             <Logo />
           </div>
-          <span className="text-4xl" aria-hidden>
-            {mode === "masuk" ? "👋" : "🎉"}
-          </span>
-          <h1 className="mt-2 font-display text-3xl font-semibold">{mode === "masuk" ? "Masuk ke akun" : "Buat akun orang tua"}</h1>
-          <p className="mt-1 text-sm text-muted">
+          <h1 className="font-display text-2xl font-semibold sm:text-[28px]">{mode === "masuk" ? "Masuk ke akun" : "Buat akun orang tua"}</h1>
+          <p className="mt-0.5 text-sm text-muted">
             {mode === "masuk" ? "Belum punya akun?" : "Sudah punya akun?"}{" "}
             <button type="button" className="cursor-pointer font-bold text-tangerine hover:underline" onClick={() => setMode(mode === "masuk" ? "daftar" : "masuk")}>
               {mode === "masuk" ? "Daftar gratis" : "Masuk"}
             </button>
           </p>
 
-          <button type="button" className="btn3d btn-white mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-base" onClick={google}>
+          <button type="button" className="btn3d btn-white mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-base" onClick={google}>
             <GoogleIcon /> Lanjutkan dengan Google
           </button>
 
-          <div className="my-5 flex items-center gap-3 text-xs font-bold uppercase text-muted">
+          <div className="my-3 flex items-center gap-3 text-xs font-bold uppercase text-muted">
             <span className="h-px flex-1 bg-line" /> atau email <span className="h-px flex-1 bg-line" />
           </div>
 
-          <form onSubmit={submit} className="flex flex-col gap-4">
+          <form onSubmit={submit} className="flex flex-col gap-2.5">
             {mode === "daftar" && (
               <Field label="Nama orang tua">
                 <div className="relative">
-                  <User size={16} className="absolute left-3.5 top-4 text-muted" />
-                  <input required value={name} onChange={(e) => setName(e.target.value)} className={`${inputCls} h-12 rounded-2xl border-2 pl-10 text-base`} placeholder="Nama Anda" autoComplete="name" />
+                  <User size={16} className="absolute left-3.5 top-3.5 text-muted" />
+                  <input required value={name} onChange={(e) => setName(e.target.value)} className={`${inputCls} h-11 rounded-2xl border-2 pl-10 text-base`} placeholder="Nama Anda" autoComplete="name" />
                 </div>
               </Field>
             )}
             <Field label="Email">
               <div className="relative">
-                <Mail size={16} className="absolute left-3.5 top-4 text-muted" />
-                <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`${inputCls} h-12 rounded-2xl border-2 pl-10 text-base`} placeholder="nama@email.com" autoComplete="email" />
+                <Mail size={16} className="absolute left-3.5 top-3.5 text-muted" />
+                <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`${inputCls} h-11 rounded-2xl border-2 pl-10 text-base`} placeholder="nama@email.com" autoComplete="email" />
               </div>
             </Field>
             <Field label="Kata sandi">
               <div className="relative">
-                <Lock size={16} className="absolute left-3.5 top-4 text-muted" />
+                <Lock size={16} className="absolute left-3.5 top-3.5 text-muted" />
                 <input
                   required
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className={`${inputCls} h-12 rounded-2xl border-2 pl-10 text-base`}
+                  className={`${inputCls} h-11 rounded-2xl border-2 pl-10 text-base`}
                   placeholder={mode === "daftar" ? "Minimal 8 karakter" : "••••••••"}
                   autoComplete={mode === "masuk" ? "current-password" : "new-password"}
                 />
               </div>
             </Field>
             {mode === "daftar" && (
-              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-navy/15 bg-[#FFF6E5] p-3 text-sm leading-snug">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border-2 border-navy/15 bg-[#FFF6E5] px-3 py-2 text-[13px] leading-snug">
                 <input
                   type="checkbox"
                   checked={consent}
@@ -173,7 +170,7 @@ export function LoginForm() {
                   className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[#FF8A3D]"
                 />
                 <span>
-                  Saya orang tua/wali berusia 18 tahun ke atas, dan menyetujui{" "}
+                  Saya orang tua/wali (18+) dan menyetujui{" "}
                   <Link href="/syarat" target="_blank" className="font-bold text-tangerine hover:underline">
                     Syarat Layanan
                   </Link>{" "}
@@ -181,7 +178,7 @@ export function LoginForm() {
                   <Link href="/privasi" target="_blank" className="font-bold text-tangerine hover:underline">
                     Kebijakan Privasi
                   </Link>
-                  , termasuk pemrosesan data akun saya untuk penggunaan anak saya.
+                  , termasuk pemrosesan data akun saya untuk anak saya.
                 </span>
               </label>
             )}
@@ -190,7 +187,7 @@ export function LoginForm() {
             <button
               type="submit"
               disabled={busy || (mode === "daftar" && !consent)}
-              className="btn3d btn-orange inline-flex h-13 items-center justify-center rounded-2xl text-lg disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn3d btn-orange mt-1 inline-flex h-12 items-center justify-center rounded-2xl text-lg disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? "Memproses…" : mode === "masuk" ? "Masuk" : "Buat akun"}
             </button>
@@ -208,7 +205,7 @@ export function LoginForm() {
               </div>
             </div>
           )}
-          <p className="mt-6 text-xs text-muted">
+          <p className={`mt-3 text-xs text-muted ${mode === "daftar" ? "hidden" : ""}`}>
             Akun dibuat untuk orang tua; anak bermain di bawah akun Anda. Baca{" "}
             <Link href="/syarat" className="font-bold underline hover:text-navy">
               Syarat Layanan
