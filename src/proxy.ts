@@ -1,8 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-
-const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+import { SUPABASE_ANON_KEY as KEY, SUPABASE_URL as URL } from "@/lib/supabase/config";
 
 /**
  * Menyegarkan sesi Supabase dan melindungi area /dunia & /admin.
