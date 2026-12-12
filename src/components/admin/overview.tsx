@@ -5,6 +5,7 @@ import { CalendarClock, Crown, FileImage, FolderTree, Plus, Users } from "lucide
 import { repo } from "@/lib/repo";
 import { Badge, ButtonLink, Panel, Spinner, Thumb } from "../ui";
 import { PageHeader } from "./admin-shell";
+import { StoragePanel } from "./storage-panel";
 import { formatDate, useAdminData } from "./admin-utils";
 
 const loadOverview = async () => {
@@ -79,6 +80,9 @@ export function AdminOverview() {
             ))}
           </ul>
         </Panel>
+      </div>
+      <div className="mt-5">
+        <StoragePanel />
       </div>
     </>
   );

@@ -93,6 +93,8 @@ export interface StoryConfig {
   pages: StoryPage[];
   /** Cerita dari PDF: setiap halaman PDF menjadi satu slide */
   pdf_url?: string;
+  /** Cerita PDF yang sudah dipecah menjadi gambar per halaman (lebih hemat dari pdf_url) */
+  slides?: string[];
   /** Cerita PDF: audio per halaman (indeks = halaman PDF) */
   page_audio?: string[];
   /** Pesan moral di halaman akhir */

@@ -21,6 +21,7 @@ import { Button, Field, Thumb, inputCls } from "../ui";
 import { AssetInput, AudioInput, Choice, fromLocalInput, toLocalInput } from "./admin-utils";
 import { EngineIcon } from "../engine-icon";
 import { AutoColorButton } from "./auto-color";
+import { StoryPdfInput } from "./story-pdf-input";
 
 interface Props {
   initial: Activity | null;
@@ -91,7 +92,8 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
   const [moral, setMoral] = useState((cfg.moral as string) ?? "");
   const [storyPdf, setStoryPdf] = useState((cfg.pdf_url as string) ?? "");
   const [pageAudio, setPageAudio] = useState<string[]>(Array.isArray(cfg.page_audio) ? (cfg.page_audio as string[]) : []);
-  const [storyMode, setStoryMode] = useState<"pdf" | "pages">(cfg.pdf_url || !initial ? "pdf" : "pages");
+  const [slides, setSlides] = useState<string[]>(Array.isArray(cfg.slides) ? (cfg.slides as string[]) : []);
+  const [storyMode, setStoryMode] = useState<"pdf" | "pages">(cfg.pdf_url || (Array.isArray(cfg.slides) && cfg.slides.length) || !initial ? "pdf" : "pages");
   const [flashItems, setFlashItems] = useState<FlashItem[]>(
     Array.isArray(cfg.items) && typeof cfg.items[0] === "object" ? (cfg.items as FlashItem[]) : [{ emoji: "", name: "" }],
   );
@@ -134,11 +136,11 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
         return clean({ image_url: puzzleImage, grid_size: grid, win_audio_url: winAudio || undefined });
       case "story": {
         if (storyMode === "pdf") {
-          if (!storyPdf) throw new Error("Unggah PDF cerita.");
+          if (!storyPdf && !slides.length) throw new Error("Unggah PDF cerita.");
           // buang audio kosong di akhir; yang di tengah tetap menjaga urutan halaman
           const audio = [...pageAudio];
           while (audio.length && !audio[audio.length - 1]) audio.pop();
-          return clean({ pages: [], pdf_url: storyPdf, page_audio: audio.length ? audio : undefined, moral: moral.trim() || undefined });
+          return clean({ pages: [], pdf_url: slides.length ? undefined : storyPdf, slides: slides.length ? slides : undefined, page_audio: audio.length ? audio : undefined, moral: moral.trim() || undefined });
         }
         const pages = await Promise.all(
           storyPages
@@ -181,7 +183,7 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
             ? puzzleImage
             : engine === "story"
               ? storyMode === "pdf"
-                ? storyPdf
+                ? slides[0] || storyPdf
                 : storyPages.find((p) => p.image)?.image
               : engine === "flashcard"
                 ? flashItems[0]?.image_url || flashItems[0]?.emoji
@@ -189,7 +191,7 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
         "";
       if (!thumbnail) throw new Error("Tambahkan gambar sampul.");
       // Sampul dari PDF → dirender sekali jadi gambar kecil agar grid tetap ringan
-      if (isPdf(thumbnail)) {
+      if (isPdf(thumbnail) || (!thumb && thumbnail === slides[0])) {
         const c = downscale(await rasterize(thumbnail, 640), 480);
         thumbnail = await repo.uploadFile(await canvasToFile(c, "sampul.jpg", "image/jpeg", 0.85), "thumbnails");
       }
@@ -337,8 +339,15 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
             />
             {storyMode === "pdf" ? (
               <>
-                <Field label="File PDF cerita" hint="Setiap halaman PDF menjadi satu slide dengan panah lanjut & kembali.">
-                  <AssetInput value={storyPdf} onChange={setStoryPdf} folder="story" accept="application/pdf" />
+                <Field label="File PDF cerita" hint="Setiap halaman PDF diubah menjadi gambar (slide) dengan panah lanjut & kembali. PDF aslinya tidak disimpan.">
+                  <StoryPdfInput
+                    slides={slides}
+                    legacyPdf={storyPdf}
+                    onChange={(s, p) => {
+                      setSlides(s);
+                      setStoryPdf(p);
+                    }}
+                  />
                 </Field>
                 <Group label="Audio per halaman" hint="Opsional. Diputar otomatis saat halaman tampil; anak bisa memutar ulang dengan tombol Dengarkan.">
                   <div className="space-y-2">

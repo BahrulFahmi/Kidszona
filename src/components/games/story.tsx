@@ -14,16 +14,18 @@ const isUrl = (s: string) => /^(https?:|\/|data:|blob:)/.test(s);
 
 /** Buku cerita bergambar: dibacakan, kata yang dibaca disorot, halaman dibalik dengan tombol besar */
 export function StoryBook({ title, config }: { title: string; config: StoryConfig }) {
-  if (config.pdf_url) return <PdfStory title={title} url={config.pdf_url} moral={config.moral} audio={config.page_audio} />;
+  if (config.slides?.length || config.pdf_url)
+    return <PdfStory title={title} url={config.pdf_url ?? ""} slides={config.slides} moral={config.moral} audio={config.page_audio} />;
   return <TextStory title={title} config={config} />;
 }
 
 /** Cerita dari PDF: tiap halaman jadi slide dengan panah lanjut & kembali */
-function PdfStory({ title, url, moral, audio = [] }: { title: string; url: string; moral?: string; audio?: string[] }) {
+function PdfStory({ title, url, slides, moral, audio = [] }: { title: string; url: string; slides?: string[]; moral?: string; audio?: string[] }) {
   const [page, setPage] = useState(0);
   const [dir, setDir] = useState(1);
   const [done, setDone] = useState(false);
-  const { count, pages, error, loading } = usePdfSlides(url, page);
+  const pdf = usePdfSlides(slides?.length ? null : url, page);
+  const { count, pages, error, loading } = slides?.length ? { count: slides.length, pages: slides as Record<number, string>, error: false, loading: false } : pdf;
   const touch = useRef<number | null>(null);
 
   const go = useCallback(

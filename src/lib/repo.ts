@@ -1,6 +1,7 @@
 "use client";
 
 import { LEGAL } from "./legal";
+import { optimizeUpload } from "./optimize";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, getSupabase, supabaseConfigured } from "./supabase/client";
 import { EXTRA_ACTIVITIES, EXTRA_CATEGORIES, EXTRA_SUBCATEGORIES, SAMPLE_ACTIVITIES, SAMPLE_CATEGORIES, SAMPLE_SUBCATEGORIES, SAMPLE_THEMES } from "./sample-data";
 import {
@@ -13,6 +14,13 @@ import {
   type Subcategory,
   type Theme,
 } from "./types";
+
+export interface StorageObject {
+  name: string;
+  size: number;
+  mimetype: string | null;
+  created_at: string;
+}
 
 export type ActivityInput = Omit<Activity, "id" | "created_at"> & { id?: string };
 export type UserPatch = Partial<Pick<Profile, "role" | "plan" | "premium_until">>;
@@ -50,6 +58,11 @@ export interface Repo {
   saveTheme(t: Theme, originalSlug?: string): Promise<void>;
   deleteTheme(slug: string): Promise<void>;
   uploadFile(file: File, folder: string): Promise<string>;
+
+  /** Admin: daftar file di bucket konten (untuk meteran & pembersihan) */
+  adminStorageObjects(): Promise<StorageObject[]>;
+  removeFiles(paths: string[]): Promise<void>;
+  publicUrl(path: string): string;
 
   /** Gabungkan bintang per kegiatan ke akun (ambil yang terbesar); legacy = bintang lama perangkat */
   syncStars(earned: Record<string, number>, legacy?: number): Promise<StarProgress>;
@@ -103,13 +116,13 @@ function changed(res: { data: unknown[] | null; error: DbError }, what = "Data")
 }
 
 /** Path file di bucket "content" dari URL publik Supabase */
-function storagePath(url: unknown): string | null {
+export function storagePath(url: unknown): string | null {
   if (typeof url !== "string") return null;
   const m = url.match(/\/storage\/v1\/object\/public\/content\/(.+)$/);
   return m ? decodeURIComponent(m[1].split("?")[0]) : null;
 }
 
-function collectUrls(v: unknown, out: string[] = []): string[] {
+export function collectUrls(v: unknown, out: string[] = []): string[] {
   if (typeof v === "string") out.push(v);
   else if (Array.isArray(v)) v.forEach((x) => collectUrls(x, out));
   else if (v && typeof v === "object") Object.values(v).forEach((x) => collectUrls(x, out));
@@ -295,17 +308,39 @@ const supabaseRepo: Repo = {
     changed(await getSupabase().from("playground_themes").delete().eq("slug", slug).select("slug"), "Tema");
   },
 
-  async uploadFile(file, folder) {
+  async uploadFile(original, folder) {
     const db = getSupabase();
+    const file = await optimizeUpload(original, folder);
+    if (file.size > 15 * 1024 * 1024) throw new Error("File terlalu besar (maksimal 15 MB). Perkecil atau pecah file-nya dulu.");
     const ext = file.name.split(".").pop()?.toLowerCase() ?? "bin";
     const path = `${folder}/${crypto.randomUUID()}.${ext}`;
-    const { error } = await db.storage.from("content").upload(path, file, { contentType: file.type || undefined, upsert: false });
+    const { error } = await db.storage.from("content").upload(path, file, {
+      contentType: file.type || undefined,
+      upsert: false,
+      // Nama file unik (UUID) dan tidak pernah ditimpa: aman disimpan browser selama 1 tahun
+      cacheControl: "31536000",
+    });
     if (error) {
       if (/row-level security|Unauthorized|403/i.test(error.message)) throw new Error("Unggah ditolak. Hanya admin yang dapat mengunggah file.");
       if (/exceeded|too large|413/i.test(error.message)) throw new Error("File terlalu besar untuk diunggah.");
       throw new Error(error.message);
     }
     return db.storage.from("content").getPublicUrl(path).data.publicUrl;
+  },
+
+  async adminStorageObjects() {
+    return (check(await getSupabase().rpc("admin_storage_objects")) as StorageObject[]).map((o) => ({ ...o, size: Number(o.size) }));
+  },
+
+  async removeFiles(paths) {
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error } = await getSupabase().storage.from("content").remove(paths.slice(i, i + 100));
+      if (error) throw new Error(error.message);
+    }
+  },
+
+  publicUrl(path) {
+    return getSupabase().storage.from("content").getPublicUrl(path).data.publicUrl;
   },
 
   async syncStars(earned, legacy = 0) {
@@ -406,6 +441,10 @@ function demoSignIn(email: string, name?: string) {
 }
 
 const demoRepo: Repo = {
+  // Mode demo menyimpan file sebagai data URL di localStorage, bukan di storage
+  adminStorageObjects: async () => [],
+  removeFiles: async () => undefined,
+  publicUrl: (path) => path,
   syncStars: (earned, legacy) => demoStarsRepo.syncStars(earned, legacy),
   setStarGoal: (target, reward) => demoStarsRepo.setStarGoal(target, reward),
   resetStars: () => demoStarsRepo.resetStars(),
@@ -551,7 +590,8 @@ const demoRepo: Repo = {
       db.activities.forEach((a) => a.theme_slug === slug && (a.theme_slug = null));
     });
   },
-  async uploadFile(file) {
+  async uploadFile(original, folder) {
+    const file = await optimizeUpload(original, folder);
     // Mode demo menyimpan file di localStorage (kuota ±5 MB per situs)
     if (file.size > 2_000_000) throw new Error("Mode demo: file maksimal 2 MB. Hubungkan Supabase untuk file lebih besar.");
     return new Promise((resolve, reject) => {

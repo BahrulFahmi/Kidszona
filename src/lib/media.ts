@@ -38,6 +38,42 @@ async function renderPdf(url: string, maxSide: number): Promise<HTMLCanvasElemen
   }
 }
 
+/**
+ * Render setiap halaman PDF ke kanvas (latar putih), satu per satu agar hemat memori.
+ * `src`: URL/data URL PDF atau isi file.
+ */
+export async function eachPdfPage(
+  src: string | Uint8Array,
+  maxSide: number,
+  each: (canvas: HTMLCanvasElement, index: number, count: number) => Promise<void>,
+): Promise<number> {
+  installPolyfills();
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.compat.mjs";
+  const data = typeof src === "string" ? (src.startsWith("data:") ? dataUrlToBytes(src) : undefined) : src;
+  const task = pdfjs.getDocument(data ? { data } : { url: src as string });
+  const doc = await task.promise;
+  try {
+    for (let i = 0; i < doc.numPages; i++) {
+      const page = await doc.getPage(i + 1);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(3, maxSide / Math.max(base.width, base.height)) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      const g = canvas.getContext("2d")!;
+      g.fillStyle = "#FFFFFF";
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvas, canvasContext: g, viewport }).promise;
+      await each(canvas, i, doc.numPages);
+      page.cleanup();
+    }
+    return doc.numPages;
+  } finally {
+    void task.destroy();
+  }
+}
+
 function dataUrlToBytes(url: string) {
   const bin = atob(url.slice(url.indexOf(",") + 1));
   const bytes = new Uint8Array(bin.length);
