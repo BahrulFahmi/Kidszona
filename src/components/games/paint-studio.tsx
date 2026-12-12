@@ -362,6 +362,13 @@ export function PaintStudio({
       .catch(() => undefined);
   }, [status, userId, activityId, size]);
 
+  // Pemberitahuan "Melanjutkan karyamu" hilang sendiri setelah 5 detik
+  useEffect(() => {
+    if (!restored) return;
+    const t = setTimeout(() => setRestored(false), 5000);
+    return () => clearTimeout(t);
+  }, [restored]);
+
   const startOver = async () => {
     fillWhite();
     undoStack.current = [];

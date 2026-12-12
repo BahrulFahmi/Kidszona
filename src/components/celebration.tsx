@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { RotateCcw } from "lucide-react";
 import { play } from "@/lib/sound";
 import { markVisitDone } from "@/lib/activity-log";
-import { useSettings } from "@/lib/settings";
+import { starsToGain, useSettings } from "@/lib/settings";
 import { Button, ButtonLink } from "./ui";
 
 const COLORS = ["#FF8A3D", "#2EC4B6", "#FFD166", "#FF5D8F", "#52B788", "#8338EC"];
@@ -61,15 +61,24 @@ function Confetti() {
   return <canvas ref={ref} className="pointer-events-none fixed inset-0 z-50 h-full w-full" aria-hidden />;
 }
 
-/** Layar perayaan; memberi bintang sekali saat muncul. */
+/** Kunci kegiatan yang sedang dimainkan: id konten di /dunia/main?id=…, selain itu path halaman */
+function activityKey() {
+  return new URLSearchParams(window.location.search).get("id") ?? window.location.pathname;
+}
+
+/** Layar perayaan; memberi bintang hanya saat kegiatan pertama kali selesai. */
 export function Celebration({ open, stars = 1, message = "Hebat sekali!", onAgain }: { open: boolean; stars?: number; message?: string; onAgain?: () => void }) {
   const { addStars } = useSettings();
   const given = useRef(false);
+  // Bintang baru dihitung sekali saat layar muncul, sebelum dicatat
+  const [gain, setGain] = useState<number | null>(null);
+  if (open && gain === null) setGain(starsToGain(activityKey(), stars));
+  if (!open && gain !== null) setGain(null);
 
   useEffect(() => {
     if (open && !given.current) {
       given.current = true;
-      addStars(stars);
+      addStars(activityKey(), stars);
       markVisitDone();
       play("clap");
     }
@@ -95,7 +104,7 @@ export function Celebration({ open, stars = 1, message = "Hebat sekali!", onAgai
               ))}
             </div>
             <p className="mt-2 font-display text-2xl font-semibold">{message}</p>
-            <p className="text-sm text-muted">+{stars} bintang</p>
+            <p className="text-sm text-muted">{gain ? `+${gain} bintang` : "Bintangnya sudah kamu dapat. Main lagi untuk latihan, ya!"}</p>
             <div className="mt-5 flex justify-center gap-2">
               {onAgain && (
                 <Button variant="secondary" onClick={onAgain}>

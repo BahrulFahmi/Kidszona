@@ -11,11 +11,13 @@ export interface Settings {
   stars: number;
   /** Batas waktu layar per sesi dalam menit; 0 = tanpa batas */
   screenLimit: 0 | 15 | 20 | 30;
-  /** Jumlah aktivitas yang diselesaikan */
+  /** Jumlah aktivitas yang diselesaikan (tiap kegiatan dihitung sekali) */
   completed: number;
+  /** Bintang terbanyak yang pernah didapat per kegiatan (kunci = id kegiatan) */
+  earned: Record<string, number>;
 }
 
-const DEFAULTS: Settings = { muted: false, ageFilter: "all", stars: 0, screenLimit: 0, completed: 0 };
+const DEFAULTS: Settings = { muted: false, ageFilter: "all", stars: 0, screenLimit: 0, completed: 0, earned: {} };
 const KEY = "dmk.settings.v1";
 
 /* Store kecil di atas localStorage, dibaca lewat useSyncExternalStore agar aman untuk SSR. */
@@ -59,7 +61,22 @@ function subscribe(l: () => void) {
 }
 
 const update = (patch: Partial<Settings>) => write({ ...read(), ...patch });
-const addStars = (n: number) => write({ ...read(), stars: read().stars + n, completed: read().completed + 1 });
+/** Bintang baru yang akan didapat bila kegiatan `key` selesai dengan `n` bintang. */
+export function starsToGain(key: string, n: number) {
+  return Math.max(0, n - (read().earned[key] ?? 0));
+}
+
+/**
+ * Catat kegiatan selesai. Kegiatan yang diulang tidak menambah bintang lagi;
+ * hanya level lebih sulit (bintang lebih banyak) yang menambah selisihnya.
+ */
+const addStars = (key: string, n: number) => {
+  const s = read();
+  const best = s.earned[key];
+  const gain = Math.max(0, n - (best ?? 0));
+  if (best !== undefined && gain === 0) return;
+  write({ ...s, stars: s.stars + gain, completed: s.completed + (best === undefined ? 1 : 0), earned: { ...s.earned, [key]: Math.max(best ?? 0, n) } });
+};
 
 export function useSettings() {
   const settings = useSyncExternalStore(subscribe, read, () => DEFAULTS);

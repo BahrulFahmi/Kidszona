@@ -165,7 +165,7 @@ function ParentDashboard() {
                 </span>
                 <input type="checkbox" checked={s.muted} onChange={(e) => s.update({ muted: e.target.checked })} className="h-5 w-5 cursor-pointer accent-[#FF8A3D]" />
               </label>
-              <Button variant="secondary" size="sm" onClick={() => s.update({ stars: 0, completed: 0 })}>
+              <Button variant="secondary" size="sm" onClick={() => s.update({ stars: 0, completed: 0, earned: {} })}>
                 Atur ulang bintang & statistik
               </Button>
             </div>
