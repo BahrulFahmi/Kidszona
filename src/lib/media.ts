@@ -236,3 +236,34 @@ export function usePdfSlides(url: string | null | undefined, current: number, ma
   const ready = !!url && state.src === url;
   return { count: ready ? state.count : 0, pages: ready ? state.pages : {}, error: ready && state.error, loading: !ready };
 }
+
+/** Cetak satu gambar (data/blob URL) lewat iframe tersembunyi: tidak diblokir seperti jendela pop-up */
+export function printImage(url: string, title: string, landscape: boolean) {
+  const frame = document.createElement("iframe");
+  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument!;
+  doc.open();
+  doc.write(
+    `<!doctype html><title>${title.replace(/</g, "")}</title><style>@page{size:A4 ${landscape ? "landscape" : "portrait"};margin:10mm}html,body{margin:0;height:100%}body{display:flex;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}img{max-width:100%;max-height:100%;object-fit:contain}</style><img src="${url}">`,
+  );
+  doc.close();
+  const img = doc.querySelector("img")!;
+  const go = () => {
+    frame.contentWindow?.focus();
+    frame.contentWindow?.print();
+    setTimeout(() => frame.remove(), 60_000);
+  };
+  if (img.complete) setTimeout(go, 100);
+  else img.onload = () => setTimeout(go, 100);
+}
+
+/** Nama file aman dari judul */
+export function safeFileName(title: string) {
+  return (
+    title
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-|-$/g, "")
+      .toLowerCase() || "karya"
+  );
+}

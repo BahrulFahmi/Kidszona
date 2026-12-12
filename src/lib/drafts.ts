@@ -16,6 +16,8 @@ export interface Draft {
   paint: Blob;
   /** Pratinjau kecil gabungan cat + garis (data URL) */
   thumb: string;
+  /** Gambar utuh di atas latar putih (JPEG) untuk dicetak/diunduh dari galeri; draf lama belum punya */
+  image?: Blob;
   width: number;
   height: number;
   /** Ditandai selesai oleh anak (tombol Selesai) */

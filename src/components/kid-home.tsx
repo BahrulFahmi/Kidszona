@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { motion } from "motion/react";
 import { ArrowRight, Crown } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { isNew, useCatalog } from "@/lib/catalog";
@@ -29,6 +30,26 @@ export function KidHome() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8 px-3 py-5 sm:px-5">
+      {/* ───── Lanjutkan karya: paling atas, geser ke samping ───── */}
+      {pending.length > 0 && (
+        <section>
+          <SectionHead title="Lanjutkan karyamu" emoji="🖍️" href="/dunia/karyaku" link="Galeri" />
+          <div className="-mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+            {pending.slice(0, 6).map((d, i) => (
+              <motion.div
+                key={d.key}
+                className={`w-[44%] shrink-0 snap-start sm:w-auto ${i >= 4 ? "sm:hidden" : ""} ${i === 3 ? "sm:hidden lg:block" : ""}`}
+                initial={{ opacity: 0, x: 24 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: i * 0.06, type: "spring", stiffness: 260, damping: 24 }}
+              >
+                <DraftCard draft={d} />
+              </motion.div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* ───── Banner tema pekan ini ───── */}
       <section className="chunk relative mt-4 rounded-[28px] bg-[#EEF6FF]">
         <span
@@ -66,32 +87,30 @@ export function KidHome() {
         </div>
       </section>
 
-      {/* ───── Lanjutkan karya ───── */}
-      {pending.length > 0 && (
-        <section>
-          <SectionHead title="Lanjutkan karyamu" emoji="🖍️" href="/dunia/karyaku" link="Galeri" />
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {pending.slice(0, 4).map((d) => (
-              <DraftCard key={d.key} draft={d} />
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* ───── Kegiatan ───── */}
       <section>
         <SectionHead title="Pilih kegiatan" emoji="🎈" />
         {status === "loading" ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className="h-40 animate-pulse rounded-[26px] bg-white/70" />
+              <div key={i} className="h-60 animate-pulse rounded-[26px] bg-white/70" />
             ))}
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {categories.map((c, i) => {
               const inCat = visible.filter((x) => x.category === c.slug);
-              return <ActivityTile key={c.slug} category={c} count={inCat.length} isNewCat={inCat.some((x) => isNew(x.publish_at, now))} tilt={i % 2 ? 1 : -1} />;
+              return (
+                <motion.div
+                  key={c.slug}
+                  className="flex"
+                  initial={{ opacity: 0, y: 26, scale: 0.94 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ delay: 0.05 + i * 0.06, type: "spring", stiffness: 240, damping: 20 }}
+                >
+                  <ActivityTile category={c} count={inCat.length} isNewCat={inCat.some((x) => isNew(x.publish_at, now))} tilt={i % 2 ? 1 : -1} />
+                </motion.div>
+              );
             })}
           </div>
         )}
@@ -128,26 +147,30 @@ function ActivityTile({ category: c, count, isNewCat, tilt }: { category: Catego
   const art = engineArt(c.engine);
   const href = `/dunia/kategori?k=${encodeURIComponent(c.slug)}`;
   return (
-    <Link href={href} onClick={() => play("pop")} className="chunk group relative flex items-center gap-4 rounded-[26px] p-3.5 transition hover:-translate-y-1">
+    <Link
+      href={href}
+      onClick={() => play("pop")}
+      className="chunk group relative flex w-full flex-col rounded-[26px] p-2.5 transition hover:-translate-y-1 active:translate-y-0.5 sm:p-3"
+    >
       {isNewCat && (
         <span className="absolute -right-2 -top-3 z-10 rotate-6 rounded-xl border-2 border-navy bg-buttercup px-2.5 py-0.5 font-display text-sm font-semibold shadow-[0_3px_0_var(--color-navy)]">
           BARU!
         </span>
       )}
       <span
-        className="grid h-28 w-28 shrink-0 place-items-center rounded-[22px] text-[46px] leading-none transition duration-300 group-hover:rotate-0 group-hover:scale-105"
-        style={{ background: `color-mix(in srgb, ${c.color} 18%, white)`, transform: `rotate(${tilt * 3}deg)` }}
-        aria-hidden
+        className="relative grid aspect-[5/4] place-items-center overflow-hidden rounded-[20px]"
+        style={{ background: `radial-gradient(circle at 50% 40%, color-mix(in srgb, ${c.color} 10%, white), color-mix(in srgb, ${c.color} 30%, white))` }}
       >
-        <EngineIcon name={c.engine} size={78} className="drop-shadow-[0_6px_6px_rgba(29,53,87,.18)]" />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
-        <span className="font-display text-[22px] font-semibold leading-tight">{c.name}</span>
-        <span className="rounded-full border-2 px-2.5 py-0.5 text-[13px] font-extrabold" style={{ borderColor: c.color, color: `color-mix(in srgb, ${c.color} 65%, black)` }}>
-          {count} kegiatan
+        <span className="absolute -bottom-6 h-12 w-[80%] rounded-[50%] opacity-60" style={{ background: `color-mix(in srgb, ${c.color} 35%, white)` }} aria-hidden />
+        <span className="transition duration-300 group-hover:rotate-0 group-hover:scale-110" style={{ transform: `rotate(${tilt * 4}deg)` }}>
+          <EngineIcon name={c.engine} size={88} className="drop-shadow-[0_6px_6px_rgba(29,53,87,.18)] sm:h-[104px] sm:w-[104px]" />
         </span>
-        <span className={`btn3d ${art.btn} mt-1 inline-flex h-11 w-full items-center justify-center rounded-2xl px-3 text-[17px]`}>{art.cta}</span>
       </span>
+      <span className="mt-2.5 px-1 font-display text-[19px] font-semibold leading-tight sm:text-[22px]">{c.name}</span>
+      <span className="mb-2.5 mt-0.5 px-1 text-[13px] font-extrabold" style={{ color: `color-mix(in srgb, ${c.color} 65%, black)` }}>
+        {count} kegiatan
+      </span>
+      <span className={`btn3d ${art.btn} mt-auto inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-2xl px-2 text-[14px] min-[380px]:text-[15px] sm:text-[17px]`}>{art.cta}</span>
     </Link>
   );
 }
@@ -155,7 +178,7 @@ function ActivityTile({ category: c, count, isNewCat, tilt }: { category: Catego
 function SectionHead({ title, emoji, href, link }: { title: string; emoji?: string; href?: string; link?: string }) {
   return (
     <div className="mb-4 flex items-center justify-between gap-3">
-      <h2 className="flex items-center gap-2 font-display text-[26px] font-semibold">
+      <h2 className="flex items-center gap-2 font-display text-[22px] font-semibold sm:text-[26px]">
         {emoji && <span aria-hidden>{emoji}</span>} {title}
       </h2>
       {href && link && (

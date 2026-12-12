@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Brush,
   Check,
+  ChevronDown,
   CloudCheck,
   Download,
   Eraser,
@@ -14,6 +15,7 @@ import {
   Loader2,
   Maximize2,
   Minus,
+  MoreHorizontal,
   PaintBucket,
   Pen,
   Pencil,
@@ -31,7 +33,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { useLeaveGuard } from "@/lib/confirm";
 import { deleteDraft, getDraft, saveDraft } from "@/lib/drafts";
-import { canvasToPdf, downscale, rasterize, useImageUrl } from "@/lib/media";
+import { canvasToPdf, downscale, printImage, rasterize, useImageUrl } from "@/lib/media";
 import {
   idleScribble,
   moveScribble,
@@ -155,6 +157,8 @@ export function PaintStudio({
   const userId = profile?.id ?? "anon";
   const reference = useImageUrl(referenceUrl, 1600);
   const [showRef, setShowRef] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [drawer, setDrawer] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -293,6 +297,14 @@ export function PaintStudio({
           "image/png",
         ),
       );
+      const flat = document.createElement("canvas");
+      flat.width = size.w;
+      flat.height = size.h;
+      const fg = flat.getContext("2d")!;
+      fg.fillStyle = "#fff";
+      fg.fillRect(0, 0, flat.width, flat.height);
+      fg.drawImage(composite(), 0, 0);
+      const image = await new Promise<Blob | undefined>((res) => flat.toBlob((b) => res(b ?? undefined), "image/jpeg", 0.9));
       await saveDraft({
         key: `${userId}:${activityId}`,
         userId,
@@ -300,6 +312,7 @@ export function PaintStudio({
         title,
         paint,
         thumb: downscale(composite(), 360).toDataURL("image/jpeg", 0.82),
+        image,
         width: size.w,
         height: size.h,
         finished,
@@ -811,26 +824,7 @@ export function PaintStudio({
 
   /** Cetak karya anak lewat iframe tersembunyi (tidak diblokir seperti jendela pop-up) */
   const print = () => {
-    const url = finalCanvas().toDataURL("image/png");
-    const landscape = size.w > size.h;
-    const frame = document.createElement("iframe");
-    frame.style.cssText =
-      "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
-    document.body.appendChild(frame);
-    const doc = frame.contentDocument!;
-    doc.open();
-    doc.write(
-      `<!doctype html><title>${title.replace(/</g, "")}</title><style>@page{size:A4 ${landscape ? "landscape" : "portrait"};margin:10mm}html,body{margin:0;height:100%}body{display:flex;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}img{max-width:100%;max-height:100%;object-fit:contain}</style><img src="${url}">`,
-    );
-    doc.close();
-    const img = doc.querySelector("img")!;
-    const go = () => {
-      frame.contentWindow?.focus();
-      frame.contentWindow?.print();
-      setTimeout(() => frame.remove(), 60_000);
-    };
-    if (img.complete) setTimeout(go, 100);
-    else img.onload = () => setTimeout(go, 100);
+    printImage(finalCanvas().toDataURL("image/png"), title, size.w > size.h);
     play("sparkle");
   };
 
@@ -872,11 +866,18 @@ export function PaintStudio({
     play("pop");
     setShowRef(true);
   };
+  const clearCanvas = () => {
+    snapshot();
+    fillWhite();
+    play("oops");
+    markDirty();
+  };
+  const ActiveToolIcon = tools.find((t) => t.id === tool)?.icon ?? Brush;
 
   return (
     <div className="flex h-[calc(100dvh-84px)] flex-col">
       {/* Judul & aksi kecil */}
-      <div className="flex flex-wrap items-center gap-2 px-3 pt-2 sm:px-5">
+      <div className="flex items-center gap-2 px-3 pt-2 sm:px-5">
         <div className="mr-auto min-w-0">
           <h1 className="truncate font-display text-xl font-semibold leading-tight">
             {title}
@@ -887,7 +888,7 @@ export function PaintStudio({
           <button
             type="button"
             onClick={openReference}
-            className="btn3d btn-sun inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl py-1 pl-1 pr-3 text-[15px] lg:hidden"
+            className="btn3d btn-sun inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl p-1 text-[15px] sm:pr-3 lg:hidden"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -895,49 +896,119 @@ export function PaintStudio({
               alt=""
               className="h-8 w-8 rounded-lg bg-white object-cover"
             />
-            Contoh
+            <span className="hidden sm:inline">Contoh</span>
           </button>
         )}
-        <IconBtn
-          label="Bersihkan kanvas"
-          icon={Trash2}
-          onClick={() => {
-            snapshot();
-            fillWhite();
-            play("oops");
-            markDirty();
-          }}
-        />
-        <IconBtn
-          label="Unduh gambar (PNG)"
-          icon={Download}
-          onClick={download}
-        />
-        <IconBtn
-          label="Unduh karyaku (PDF berwarna)"
-          icon={FileDown}
-          onClick={() => void downloadPdf()}
-        />
-        {pdfUrl && (
-          <IconBtn
-            label="Lembar kosong untuk dicetak (PDF)"
-            icon={FileText}
-            onClick={() => window.open(pdfUrl, "_blank", "noopener")}
-          />
-        )}
+        <div className="hidden items-center gap-1 lg:flex">
+          <IconBtn label="Bersihkan kanvas" icon={Trash2} onClick={clearCanvas} />
+          <IconBtn label="Unduh gambar (PNG)" icon={Download} onClick={download} />
+          <IconBtn label="Unduh karyaku (PDF berwarna)" icon={FileDown} onClick={() => void downloadPdf()} />
+          {pdfUrl && <IconBtn label="Lembar kosong untuk dicetak (PDF)" icon={FileText} onClick={() => window.open(pdfUrl, "_blank", "noopener")} />}
+        </div>
+        {/* HP: aksi tambahan dalam satu menu agar judul tetap satu baris */}
+        <div className="relative lg:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen((v) => !v);
+              play("pop");
+            }}
+            aria-expanded={menuOpen}
+            aria-label="Menu lainnya"
+            className="btn3d btn-white grid h-11 w-11 cursor-pointer place-items-center rounded-2xl"
+          >
+            <MoreHorizontal size={22} strokeWidth={2.6} />
+          </button>
+          {menuOpen && (
+            <>
+              <button type="button" aria-label="Tutup menu" className="fixed inset-0 z-30 cursor-default" onClick={() => setMenuOpen(false)} />
+              <div className="chunk absolute right-0 top-full z-40 mt-2 w-60 overflow-hidden rounded-2xl p-1.5" role="menu">
+                <MenuItem icon={Save} label="Simpan karya" onPick={() => setMenuOpen(false)} onClick={() => void persist().then(() => play("sparkle"))} />
+                <MenuItem icon={Printer} label="Cetak" onPick={() => setMenuOpen(false)} onClick={print} />
+                <MenuItem icon={Trash2} label="Bersihkan kanvas" onPick={() => setMenuOpen(false)} onClick={clearCanvas} />
+                <MenuItem icon={Download} label="Unduh gambar" onPick={() => setMenuOpen(false)} onClick={download} />
+                <MenuItem icon={FileDown} label="Unduh PDF" onPick={() => setMenuOpen(false)} onClick={() => void downloadPdf()} />
+                {pdfUrl && <MenuItem icon={FileText} label="Lembar kosong (PDF)" onPick={() => setMenuOpen(false)} onClick={() => window.open(pdfUrl, "_blank", "noopener")} />}
+              </div>
+            </>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => void finish()}
           className="btn3d inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-2xl bg-mint px-4 text-[17px] text-white"
         >
-          <Check size={19} strokeWidth={3} /> Selesai
+          <Check size={19} strokeWidth={3} /> <span className="hidden min-[380px]:inline">Selesai</span>
         </button>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:px-5 lg:flex-row">
         {/* Kotak alat berlabel */}
+        {/* HP: alat aktif + ukuran + batal/ulang; semua alat di laci */}
+        <div className="chunk relative flex shrink-0 items-center gap-2 rounded-[22px] p-2 lg:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setDrawer((v) => !v);
+              play("pop");
+            }}
+            aria-expanded={drawer}
+            className="flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-2xl border-[2.5px] border-navy bg-turquoise pl-2.5 pr-2 font-display text-[16px] font-semibold text-white shadow-[0_3px_0_var(--color-navy)]"
+          >
+            <ActiveToolIcon size={22} strokeWidth={2.4} />
+            {SHORT[tool] ?? tools.find((t) => t.id === tool)?.label}
+            <ChevronDown size={18} strokeWidth={3} className={`transition ${drawer ? "rotate-180" : ""}`} />
+          </button>
+          <span
+            className="grid h-10 w-10 shrink-0 place-items-center"
+            aria-hidden
+          >
+            <span
+              className="rounded-full border-2 border-navy"
+              style={{
+                width: Math.max(6, Math.min(36, brush * (tool === "pencil" ? 0.35 : 0.6))),
+                height: Math.max(6, Math.min(36, brush * (tool === "pencil" ? 0.35 : 0.6))),
+                background: tool === "eraser" ? "#fff" : color,
+              }}
+            />
+          </span>
+          <input
+            type="range"
+            min={4}
+            max={64}
+            value={brush}
+            onChange={(e) => setBrush(Number(e.target.value))}
+            className="slider min-w-0 flex-1"
+            aria-label="Ukuran alat"
+          />
+          <IconBtn label="Urungkan" icon={Undo2} onClick={() => restore(undoStack, redoStack)} disabled={!hist.undo} />
+          <IconBtn label="Ulangi" icon={Redo2} onClick={() => restore(redoStack, undoStack)} disabled={!hist.redo} />
+          {drawer && (
+            <>
+              <button type="button" aria-label="Tutup laci alat" className="fixed inset-0 z-30 cursor-default bg-navy/10" onClick={() => setDrawer(false)} />
+              <div className="chunk absolute inset-x-0 top-full z-40 mt-2 grid grid-cols-4 gap-2 rounded-[22px] p-2.5" role="toolbar" aria-label="Alat">
+                {tools.map((t) => (
+                  <ToolTile
+                    key={t.id}
+                    label={SHORT[t.id] ?? t.label}
+                    title={`${t.label} — ${t.hint}`}
+                    icon={t.icon}
+                    active={tool === t.id}
+                    wide
+                    onClick={() => {
+                      setTool(t.id);
+                      setDrawer(false);
+                      play("pop");
+                    }}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
         <div
-          className="chunk flex shrink-0 gap-1.5 overflow-x-auto rounded-[22px] p-2 lg:grid lg:w-[156px] lg:auto-rows-min lg:grid-cols-2 lg:content-start lg:overflow-visible"
+          className="chunk hidden shrink-0 gap-1.5 rounded-[22px] p-2 lg:grid lg:w-[156px] lg:auto-rows-min lg:grid-cols-2 lg:content-start"
           role="toolbar"
           aria-label="Alat"
         >
@@ -984,7 +1055,7 @@ export function PaintStudio({
           >
             <div
               ref={stageRef}
-              className="no-select relative w-[min(100%,calc((100dvh-410px)*var(--r)))] overflow-hidden rounded-[20px] border-[3px] border-navy bg-white shadow-[0_6px_0_#d6dfeb] lg:w-[min(100%,calc((100dvh-290px)*var(--r)))]"
+              className="no-select relative w-[min(100%,calc((100dvh-360px)*var(--r)))] overflow-hidden rounded-[20px] border-[3px] border-navy bg-white shadow-[0_6px_0_#d6dfeb] lg:w-[min(100%,calc((100dvh-290px)*var(--r)))]"
               style={{
                 aspectRatio: `${size.w} / ${size.h}`,
                 ["--r" as string]: ratio,
@@ -1182,21 +1253,12 @@ export function PaintStudio({
               ))}
             </div>
           )}
-          <input
-            type="range"
-            min={4}
-            max={64}
-            value={brush}
-            onChange={(e) => setBrush(Number(e.target.value))}
-            className="slider w-28 shrink-0 lg:hidden"
-            aria-label="Ukuran alat"
-          />
         </div>
         <button
           type="button"
           onClick={() => void persist().then(() => play("sparkle"))}
           disabled={saveState === "saving"}
-          className="btn3d btn-teal inline-flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-2xl px-4 text-lg disabled:opacity-60 sm:px-5"
+          className="btn3d btn-teal hidden h-12 shrink-0 cursor-pointer items-center gap-2 rounded-2xl px-4 text-lg disabled:opacity-60 sm:inline-flex sm:px-5"
         >
           <span className="hidden sm:inline">Simpan Karya</span>{" "}
           <Save size={22} />
@@ -1204,7 +1266,7 @@ export function PaintStudio({
         <button
           type="button"
           onClick={print}
-          className="btn3d btn-sun inline-flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-2xl px-4 text-lg sm:px-5"
+          className="btn3d btn-sun hidden h-12 shrink-0 cursor-pointer items-center gap-2 rounded-2xl px-4 text-lg sm:inline-flex sm:px-5"
         >
           <span className="hidden sm:inline">Cetak</span> <Printer size={22} />
         </button>
@@ -1269,6 +1331,7 @@ function ToolTile({
   active,
   onClick,
   disabled,
+  wide,
 }: {
   label: string;
   title: string;
@@ -1276,6 +1339,7 @@ function ToolTile({
   active?: boolean;
   onClick: () => void;
   disabled?: boolean;
+  wide?: boolean;
 }) {
   return (
     <button
@@ -1285,7 +1349,7 @@ function ToolTile({
       title={title}
       aria-label={label}
       aria-pressed={active}
-      className={`flex h-[64px] w-[64px] shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border-[2.5px] font-display text-[13px] font-semibold transition disabled:cursor-default disabled:opacity-35 ${
+      className={`flex h-[64px] ${wide ? "w-full" : "w-[64px]"} shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border-[2.5px] font-display text-[13px] font-semibold transition disabled:cursor-default disabled:opacity-35 ${
         active
           ? "border-navy bg-turquoise text-white shadow-[0_3px_0_var(--color-navy)]"
           : "border-[#c9d5e4] bg-white text-navy hover:border-navy"
@@ -1433,6 +1497,22 @@ function StickerPicker({
         ))}
       </div>
     </div>
+  );
+}
+
+function MenuItem({ icon: Icon, label, onClick, onPick }: { icon: LucideIcon; label: string; onClick: () => void; onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={() => {
+        onPick();
+        onClick();
+      }}
+      className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left font-display text-[16px] font-semibold hover:bg-mist"
+    >
+      <Icon size={20} /> {label}
+    </button>
   );
 }
 
