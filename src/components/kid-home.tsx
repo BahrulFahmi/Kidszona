@@ -76,7 +76,7 @@ export function KidHome() {
               Main sekarang! <ArrowRight size={24} strokeWidth={3} />
             </Link>
           </div>
-          <div className="relative hidden h-52 md:block" aria-hidden>
+          <div className="relative mx-auto hidden aspect-square w-full max-w-[240px] md:block" aria-hidden>
             <span className="absolute bottom-0 left-1/2 h-24 w-[88%] -translate-x-1/2 rounded-[50%] bg-[#F7E3B5]" />
             <span className="floaty absolute bottom-6 left-1/2 -translate-x-1/2 text-[130px] leading-none drop-shadow-[0_10px_10px_rgba(29,53,87,.18)]">{current?.emoji ?? "🦖"}</span>
             <span className="floaty absolute left-6 top-2 text-4xl [animation-delay:-1s]">⭐</span>
@@ -158,7 +158,7 @@ function ActivityTile({ category: c, count, isNewCat, tilt }: { category: Catego
         </span>
       )}
       <span
-        className="relative grid aspect-[5/4] place-items-center overflow-hidden rounded-[20px]"
+        className="relative grid aspect-square place-items-center overflow-hidden rounded-[20px]"
         style={{ background: `radial-gradient(circle at 50% 40%, color-mix(in srgb, ${c.color} 10%, white), color-mix(in srgb, ${c.color} 30%, white))` }}
       >
         <span className="absolute -bottom-6 h-12 w-[80%] rounded-[50%] opacity-60" style={{ background: `color-mix(in srgb, ${c.color} 35%, white)` }} aria-hidden />
