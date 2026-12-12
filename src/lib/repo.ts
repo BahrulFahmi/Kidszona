@@ -9,6 +9,7 @@ import {
   type ActivityCard,
   type CategoryRow,
   type Profile,
+  type StarProgress,
   type Subcategory,
   type Theme,
 } from "./types";
@@ -49,6 +50,11 @@ export interface Repo {
   saveTheme(t: Theme, originalSlug?: string): Promise<void>;
   deleteTheme(slug: string): Promise<void>;
   uploadFile(file: File, folder: string): Promise<string>;
+
+  /** Gabungkan bintang per kegiatan ke akun (ambil yang terbesar); legacy = bintang lama perangkat */
+  syncStars(earned: Record<string, number>, legacy?: number): Promise<StarProgress>;
+  setStarGoal(target: number | null, reward: string): Promise<StarProgress>;
+  resetStars(): Promise<StarProgress>;
   listUsers(): Promise<Profile[]>;
   updateUser(id: string, patch: UserPatch): Promise<void>;
 }
@@ -302,6 +308,18 @@ const supabaseRepo: Repo = {
     return db.storage.from("content").getPublicUrl(path).data.publicUrl;
   },
 
+  async syncStars(earned, legacy = 0) {
+    return toStars(check(await getSupabase().rpc("sync_stars", { p_earned: earned, p_legacy: Math.round(legacy) })));
+  },
+
+  async setStarGoal(target, reward) {
+    return toStars(check(await getSupabase().rpc("set_star_goal", { p_target: target, p_reward: reward })));
+  },
+
+  async resetStars() {
+    return toStars(check(await getSupabase().rpc("reset_stars")));
+  },
+
   async listUsers() {
     return check(await getSupabase().from("profiles").select("*").order("created_at", { ascending: false })) as Profile[];
   },
@@ -388,6 +406,9 @@ function demoSignIn(email: string, name?: string) {
 }
 
 const demoRepo: Repo = {
+  syncStars: (earned, legacy) => demoStarsRepo.syncStars(earned, legacy),
+  setStarGoal: (target, reward) => demoStarsRepo.setStarGoal(target, reward),
+  resetStars: () => demoStarsRepo.resetStars(),
   mode: "demo",
   async getProfile() {
     return demoMe(demoLoad());
@@ -551,6 +572,62 @@ const demoRepo: Repo = {
       db.users = db.users.map((u) => (u.id === id ? { ...u, ...patch } : u));
     });
     demoListeners.forEach((l) => l());
+  },
+};
+
+/* ───────────────────────── Bintang ───────────────────────── */
+
+function toStars(row: unknown): StarProgress {
+  const r = (row ?? {}) as Partial<StarProgress>;
+  return {
+    earned: r.earned && typeof r.earned === "object" ? r.earned : {},
+    stars: r.stars ?? 0,
+    completed: r.completed ?? 0,
+    goal_target: r.goal_target ?? null,
+    goal_reward: r.goal_reward ?? null,
+    goal_base: r.goal_base ?? 0,
+  };
+}
+
+/** Versi demo dari fungsi sync_stars di database (disimpan per akun demo) */
+type DemoStars = StarProgress & { bonus: number };
+const demoStarsKey = () => `dmk.demo.stars.${demoLoad().session ?? "anon"}`;
+function demoStarsLoad(): DemoStars | null {
+  try {
+    const raw = localStorage.getItem(demoStarsKey());
+    return raw ? (JSON.parse(raw) as DemoStars) : null;
+  } catch {
+    return null;
+  }
+}
+function demoStarsSave(s: DemoStars): StarProgress {
+  const total = Object.values(s.earned).reduce((a, b) => a + b, 0);
+  const next = { ...s, stars: s.bonus + total, completed: Object.keys(s.earned).length };
+  localStorage.setItem(demoStarsKey(), JSON.stringify(next));
+  return toStars(next);
+}
+function demoStarsMerge(earned: Record<string, number>, legacy: number): DemoStars {
+  const cur = demoStarsLoad() ?? { ...toStars(null), bonus: Math.min(300, Math.max(0, Math.round(legacy))) };
+  const merged = { ...cur.earned };
+  for (const [k, v] of Object.entries(earned)) {
+    if (typeof v !== "number" || !k) continue;
+    merged[k] = Math.max(merged[k] ?? 0, Math.min(3, Math.max(1, Math.round(v))));
+  }
+  return { ...cur, earned: merged };
+}
+const demoStarsRepo: Pick<Repo, "syncStars" | "setStarGoal" | "resetStars"> = {
+  async syncStars(earned, legacy = 0) {
+    return demoStarsSave(demoStarsMerge(earned, legacy));
+  },
+  async setStarGoal(target, reward) {
+    if (target !== null && (target < 1 || target > 1000)) throw new Error("Target bintang harus 1–1000.");
+    const cur = demoStarsMerge({}, 0);
+    const stars = cur.bonus + Object.values(cur.earned).reduce((a, b) => a + b, 0);
+    return demoStarsSave({ ...cur, goal_target: target, goal_reward: target === null ? null : reward.trim().slice(0, 80) || null, goal_base: stars });
+  },
+  async resetStars() {
+    const cur = demoStarsMerge({}, 0);
+    return demoStarsSave({ ...cur, earned: {}, bonus: 0, goal_base: 0 });
   },
 };
 

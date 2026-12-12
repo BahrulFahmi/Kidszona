@@ -8,16 +8,11 @@ export interface Settings {
   muted: boolean;
   /** "all" = tampilkan semua rentang usia */
   ageFilter: AgeGroup;
-  stars: number;
   /** Batas waktu layar per sesi dalam menit; 0 = tanpa batas */
   screenLimit: 0 | 15 | 20 | 30;
-  /** Jumlah aktivitas yang diselesaikan (tiap kegiatan dihitung sekali) */
-  completed: number;
-  /** Bintang terbanyak yang pernah didapat per kegiatan (kunci = id kegiatan) */
-  earned: Record<string, number>;
 }
 
-const DEFAULTS: Settings = { muted: false, ageFilter: "all", stars: 0, screenLimit: 0, completed: 0, earned: {} };
+const DEFAULTS: Settings = { muted: false, ageFilter: "all", screenLimit: 0 };
 const KEY = "dmk.settings.v1";
 
 /* Store kecil di atas localStorage, dibaca lewat useSyncExternalStore agar aman untuk SSR. */
@@ -61,26 +56,39 @@ function subscribe(l: () => void) {
 }
 
 const update = (patch: Partial<Settings>) => write({ ...read(), ...patch });
-/** Bintang baru yang akan didapat bila kegiatan `key` selesai dengan `n` bintang. */
-export function starsToGain(key: string, n: number) {
-  return Math.max(0, n - (read().earned[key] ?? 0));
-}
-
 /**
- * Catat kegiatan selesai. Kegiatan yang diulang tidak menambah bintang lagi;
- * hanya level lebih sulit (bintang lebih banyak) yang menambah selisihnya.
+ * Bintang lama yang dulu disimpan di perangkat (sebelum bintang pindah ke database).
+ * Diambil sekali lalu dihapus dari perangkat; `restore` mengembalikannya bila kirim gagal.
  */
-const addStars = (key: string, n: number) => {
-  const s = read();
-  const best = s.earned[key];
-  const gain = Math.max(0, n - (best ?? 0));
-  if (best !== undefined && gain === 0) return;
-  write({ ...s, stars: s.stars + gain, completed: s.completed + (best === undefined ? 1 : 0), earned: { ...s.earned, [key]: Math.max(best ?? 0, n) } });
-};
+export function takeLegacyStars(): { earned: Record<string, number>; extra: number; restore: () => void } {
+  const none = { earned: {}, extra: 0, restore: () => undefined };
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+  } catch {
+    return none;
+  }
+  if (!("stars" in raw) && !("earned" in raw)) return none;
+  const earned = raw.earned && typeof raw.earned === "object" ? (raw.earned as Record<string, number>) : {};
+  const sum = Object.values(earned).reduce((a, v) => a + (typeof v === "number" ? v : 0), 0);
+  const extra = Math.max(0, (typeof raw.stars === "number" ? raw.stars : 0) - sum);
+  const { stars, completed, earned: _e, ...rest } = raw;
+  void _e;
+  const save = (v: object) => {
+    cache = null;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(v));
+    } catch {
+      /* abaikan */
+    }
+  };
+  save(rest);
+  return { earned, extra, restore: () => save({ ...rest, stars, completed, earned }) };
+}
 
 export function useSettings() {
   const settings = useSyncExternalStore(subscribe, read, () => DEFAULTS);
-  return { ...settings, update, addStars };
+  return { ...settings, update };
 }
 
 /** Sinkronkan status bisu ke mesin suara */

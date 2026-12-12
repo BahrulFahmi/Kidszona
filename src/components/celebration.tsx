@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { RotateCcw } from "lucide-react";
 import { play } from "@/lib/sound";
 import { markVisitDone } from "@/lib/activity-log";
-import { starsToGain, useSettings } from "@/lib/settings";
+import { awardStars, badgeUnlocked, goalProgress, starsToGain, useStars } from "@/lib/stars";
 import { Button, ButtonLink } from "./ui";
 
 const COLORS = ["#FF8A3D", "#2EC4B6", "#FFD166", "#FF5D8F", "#52B788", "#8338EC"];
@@ -61,6 +61,20 @@ function Confetti() {
   return <canvas ref={ref} className="pointer-events-none fixed inset-0 z-50 h-full w-full" aria-hidden />;
 }
 
+interface Outcome {
+  gain: number;
+  badge: ReturnType<typeof badgeUnlocked>;
+  /** Nama hadiah bila target orang tua baru saja tercapai */
+  goal: string | null;
+}
+
+function outcome(s: ReturnType<typeof useStars>, gain: number): Outcome {
+  const after = s.stars + gain;
+  const before = goalProgress(s);
+  const now = goalProgress(s, after);
+  return { gain, badge: badgeUnlocked(s.stars, after), goal: now?.done && !before?.done ? now.reward : null };
+}
+
 /** Kunci kegiatan yang sedang dimainkan: id konten di /dunia/main?id=…, selain itu path halaman */
 function activityKey() {
   return new URLSearchParams(window.location.search).get("id") ?? window.location.pathname;
@@ -68,22 +82,23 @@ function activityKey() {
 
 /** Layar perayaan; memberi bintang hanya saat kegiatan pertama kali selesai. */
 export function Celebration({ open, stars = 1, message = "Hebat sekali!", onAgain }: { open: boolean; stars?: number; message?: string; onAgain?: () => void }) {
-  const { addStars } = useSettings();
+  const progress = useStars();
   const given = useRef(false);
-  // Bintang baru dihitung sekali saat layar muncul, sebelum dicatat
-  const [gain, setGain] = useState<number | null>(null);
-  if (open && gain === null) setGain(starsToGain(activityKey(), stars));
-  if (!open && gain !== null) setGain(null);
+  // Hasil dihitung sekali saat layar muncul, sebelum bintang dicatat
+  const [result, setResult] = useState<Outcome | null>(null);
+  if (open && result === null) setResult(outcome(progress, starsToGain(activityKey(), stars)));
+  if (!open && result !== null) setResult(null);
+  const gain = result?.gain ?? 0;
 
   useEffect(() => {
     if (open && !given.current) {
       given.current = true;
-      addStars(activityKey(), stars);
+      awardStars(activityKey(), stars);
       markVisitDone();
       play("clap");
     }
     if (!open) given.current = false;
-  }, [open, stars, addStars]);
+  }, [open, stars]);
 
   return (
     <AnimatePresence>
@@ -105,6 +120,21 @@ export function Celebration({ open, stars = 1, message = "Hebat sekali!", onAgai
             </div>
             <p className="mt-2 font-display text-2xl font-semibold">{message}</p>
             <p className="text-sm text-muted">{gain ? `+${gain} bintang` : "Bintangnya sudah kamu dapat. Main lagi untuk latihan, ya!"}</p>
+            {result?.badge && (
+              <motion.p
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ delay: 0.5, type: "spring", stiffness: 300, damping: 14 }}
+                className="mt-3 rounded-2xl bg-[#FFF1C7] px-3 py-2 font-display text-lg font-semibold"
+              >
+                <span className="text-3xl" aria-hidden>{result.badge.emoji}</span> Lencana baru: {result.badge.name}!
+              </motion.p>
+            )}
+            {result?.goal && (
+              <p className="mt-3 rounded-2xl bg-[#E6F7F5] px-3 py-2 text-sm font-bold">
+                🎁 Target tercapai! Bilang ke Ayah/Ibu: <span className="text-navy">{result.goal}</span>
+              </p>
+            )}
             <div className="mt-5 flex justify-center gap-2">
               {onAgain && (
                 <Button variant="secondary" onClick={onAgain}>

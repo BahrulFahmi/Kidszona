@@ -149,3 +149,15 @@ export function isPremiumProfile(p: Profile | null, now = Date.now()): boolean {
   if (p.role === "admin") return true;
   return p.plan === "premium" && (!p.premium_until || Date.parse(p.premium_until) > now);
 }
+
+/** Bintang anak per akun (tabel star_progress) */
+export interface StarProgress {
+  /** Bintang terbaik per kegiatan, kunci = id kegiatan */
+  earned: Record<string, number>;
+  stars: number;
+  completed: number;
+  /** Target hadiah dari orang tua: butuh goal_target bintang sejak goal_base */
+  goal_target: number | null;
+  goal_reward: string | null;
+  goal_base: number;
+}

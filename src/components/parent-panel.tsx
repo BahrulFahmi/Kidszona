@@ -7,11 +7,13 @@ import { GuardedLink, useConfirm } from "@/lib/confirm";
 import { PLANS } from "@/lib/plans";
 import { repo } from "@/lib/repo";
 import { useSettings, type Settings } from "@/lib/settings";
+import { useStars } from "@/lib/stars";
 import { isPremiumProfile, type AgeGroup } from "@/lib/types";
 import { Avatar } from "./app-shell";
 import { ActivityReport } from "./activity-report";
 import { AccountPrivacy } from "./delete-account";
 import { ParentalGate } from "./parental-gate";
+import { StarGoalPanel } from "./star-goal";
 import { Badge, Button, Field, Panel, inputCls } from "./ui";
 
 const AGES: { value: AgeGroup; label: string }[] = [
@@ -84,8 +86,10 @@ const tabFromHash = (): Tab => {
 
 function ParentDashboard() {
   const { profile, refresh, signOut } = useAuth();
-  const { confirmSignOut } = useConfirm();
+  const { confirmSignOut, notify } = useConfirm();
   const s = useSettings();
+  const stars = useStars();
+  const { confirm } = useConfirm();
   const [name, setName] = useState(profile?.full_name ?? "");
   const [saved, setSaved] = useState(false);
   // Dasbor hanya dirender di klien setelah gerbang orang tua dibuka, jadi aman membaca hash.
@@ -135,10 +139,11 @@ function ParentDashboard() {
         {tab === "laporan" && (
           <>
           <div className="grid grid-cols-3 gap-2 sm:gap-4">
-            <Stat icon={<Star size={18} />} label="Bintang terkumpul" value={s.stars} tone="#FFD166" />
-            <Stat icon={<Trophy size={18} />} label="Aktivitas selesai" value={s.completed} tone="#52B788" />
+            <Stat icon={<Star size={18} />} label="Bintang terkumpul" value={stars.stars} tone="#FFD166" />
+            <Stat icon={<Trophy size={18} />} label="Aktivitas selesai" value={stars.completed} tone="#52B788" />
             <Stat icon={<Timer size={18} />} label="Batas waktu layar" value={s.screenLimit ? `${s.screenLimit} mnt` : "—"} tone="#2EC4B6" />
           </div>
+            <StarGoalPanel />
             <ActivityReport />
           </>
         )}
@@ -165,7 +170,15 @@ function ParentDashboard() {
                 </span>
                 <input type="checkbox" checked={s.muted} onChange={(e) => s.update({ muted: e.target.checked })} className="h-5 w-5 cursor-pointer accent-[#FF8A3D]" />
               </label>
-              <Button variant="secondary" size="sm" onClick={() => s.update({ stars: 0, completed: 0, earned: {} })}>
+              <Button variant="secondary" size="sm" onClick={async () => {
+                const ok = await confirm({
+                  title: "Atur ulang bintang?",
+                  message: "Semua bintang, lencana, dan hitungan aktivitas selesai di akun ini kembali ke nol. Bintang bisa didapat lagi dari awal.",
+                  confirmLabel: "Atur ulang",
+                  tone: "danger",
+                });
+                if (ok) stars.reset().catch((e) => void notify("Gagal mengatur ulang", e instanceof Error ? e.message : undefined));
+              }}>
                 Atur ulang bintang & statistik
               </Button>
             </div>

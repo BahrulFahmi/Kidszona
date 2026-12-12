@@ -13,6 +13,7 @@ import { isPremiumProfile, type CategoryRow } from "@/lib/types";
 import { ContentGrid, GridSkeleton } from "./content-grid";
 import { DraftCard } from "./karya";
 import { EngineIcon } from "./engine-icon";
+import { StarStrip } from "./star-strip";
 
 export function KidHome() {
   const { profile } = useAuth();
@@ -95,6 +96,8 @@ export function KidHome() {
           )}
         </div>
       </section>
+
+      <StarStrip />
 
       {/* ───── Kegiatan ───── */}
       <section>

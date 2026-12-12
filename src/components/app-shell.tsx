@@ -6,6 +6,7 @@ import { ArrowLeft, Lock, Shield, Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { CatalogProvider, useCatalog } from "@/lib/catalog";
 import { GuardedLink, useConfirm } from "@/lib/confirm";
+import { useStars } from "@/lib/stars";
 import { useSettings } from "@/lib/settings";
 import { play } from "@/lib/sound";
 import type { Profile } from "@/lib/types";
@@ -67,7 +68,8 @@ function BackButton() {
 }
 
 function TopBar({ profile }: { profile: Profile }) {
-  const { stars, muted, update } = useSettings();
+  const { muted, update } = useSettings();
+  const { stars } = useStars();
   const pathname = usePathname();
   const inActivity = pathname === "/dunia/main";
   return (
