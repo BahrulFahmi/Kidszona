@@ -20,6 +20,7 @@ import {
 import { Button, Field, Thumb, inputCls } from "../ui";
 import { AssetInput, AudioInput, Choice, fromLocalInput, toLocalInput } from "./admin-utils";
 import { EngineIcon } from "../engine-icon";
+import { AutoColorButton } from "./auto-color";
 
 interface Props {
   initial: Activity | null;
@@ -269,6 +270,7 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
             <Field label="Gambar contoh berwarna" hint="Opsional, gambar atau PDF. Tampil di bawah ukuran pensil; anak bisa mengetuknya untuk melihat lebih besar.">
               <AssetInput value={reference} onChange={setReference} folder="reference" />
             </Field>
+            <AutoColorButton lineArt={lineArt} onUse={setReference} />
           </>
         )}
 
