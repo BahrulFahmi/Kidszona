@@ -255,7 +255,7 @@ const supabaseRepo: Repo = {
 
   async saveCategory(c, originalSlug) {
     const db = getSupabase().from("playground_categories");
-    const row = { slug: c.slug, name: c.name, icon: c.icon, engine: c.engine, color: c.color, sort_order: c.sort_order, is_active: c.is_active };
+    const row = { slug: c.slug, name: c.name, icon: c.icon, engine: c.engine, color: c.color, sort_order: c.sort_order, is_active: c.is_active, image_url: c.image_url || null };
     if (originalSlug) changed(await db.update(row).eq("slug", originalSlug).select("slug"), "Kategori");
     else check(await db.insert(row));
   },
@@ -280,7 +280,7 @@ const supabaseRepo: Repo = {
 
   async saveTheme(t, originalSlug) {
     const db = getSupabase().from("playground_themes");
-    const row = { slug: t.slug, title: t.title, tagline: t.tagline, emoji: t.emoji, color: t.color, publish_at: t.publish_at };
+    const row = { slug: t.slug, title: t.title, tagline: t.tagline, emoji: t.emoji, color: t.color, publish_at: t.publish_at, image_url: t.image_url || null };
     if (originalSlug) changed(await db.update(row).eq("slug", originalSlug).select("slug"), "Tema");
     else check(await db.insert(row));
   },

@@ -22,6 +22,8 @@ export interface CategoryRow {
   color: string;
   sort_order: number;
   is_active: boolean;
+  /** Foto opsional 1:1, menggantikan ikon di kartu menu */
+  image_url?: string | null;
 }
 
 /** Sub kategori di dalam kategori menu, mis. Mewarnai → Kebun Binatang */
@@ -41,6 +43,8 @@ export interface Theme {
   emoji: string;
   color: string;
   publish_at: string;
+  /** Foto opsional 1:1 untuk banner beranda */
+  image_url?: string | null;
 }
 
 /* Konfigurasi per mesin */

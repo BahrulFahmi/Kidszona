@@ -76,14 +76,23 @@ export function KidHome() {
               Main sekarang! <ArrowRight size={24} strokeWidth={3} />
             </Link>
           </div>
-          <div className="relative mx-auto hidden aspect-square w-full max-w-[240px] md:block" aria-hidden>
-            <span className="absolute bottom-0 left-1/2 h-24 w-[88%] -translate-x-1/2 rounded-[50%] bg-[#F7E3B5]" />
-            <span className="floaty absolute bottom-6 left-1/2 -translate-x-1/2 text-[130px] leading-none drop-shadow-[0_10px_10px_rgba(29,53,87,.18)]">{current?.emoji ?? "🦖"}</span>
-            <span className="floaty absolute left-6 top-2 text-4xl [animation-delay:-1s]">⭐</span>
-            <span className="floaty absolute right-8 top-6 text-3xl [animation-delay:-2.5s]">✨</span>
-            <span className="absolute bottom-3 left-2 text-5xl">🌴</span>
-            <span className="absolute bottom-3 right-2 text-5xl">🌋</span>
-          </div>
+          {current?.image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element -- URL dari Supabase Storage / unggahan admin
+            <img
+              src={current.image_url}
+              alt=""
+              className="mx-auto aspect-square w-full max-w-[160px] rounded-[24px] border-[2.5px] border-navy object-cover shadow-[0_4px_0_var(--color-navy)] md:order-none md:max-w-[240px] max-md:-order-1"
+            />
+          ) : (
+            <div className="relative mx-auto hidden aspect-square w-full max-w-[240px] md:block" aria-hidden>
+              <span className="absolute bottom-0 left-1/2 h-24 w-[88%] -translate-x-1/2 rounded-[50%] bg-[#F7E3B5]" />
+              <span className="floaty absolute bottom-6 left-1/2 -translate-x-1/2 text-[130px] leading-none drop-shadow-[0_10px_10px_rgba(29,53,87,.18)]">{current?.emoji ?? "🦖"}</span>
+              <span className="floaty absolute left-6 top-2 text-4xl [animation-delay:-1s]">⭐</span>
+              <span className="floaty absolute right-8 top-6 text-3xl [animation-delay:-2.5s]">✨</span>
+              <span className="absolute bottom-3 left-2 text-5xl">🌴</span>
+              <span className="absolute bottom-3 right-2 text-5xl">🌋</span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -161,10 +170,17 @@ function ActivityTile({ category: c, count, isNewCat, tilt }: { category: Catego
         className="relative grid aspect-square place-items-center overflow-hidden rounded-[20px]"
         style={{ background: `radial-gradient(circle at 50% 40%, color-mix(in srgb, ${c.color} 10%, white), color-mix(in srgb, ${c.color} 30%, white))` }}
       >
-        <span className="absolute -bottom-6 h-12 w-[80%] rounded-[50%] opacity-60" style={{ background: `color-mix(in srgb, ${c.color} 35%, white)` }} aria-hidden />
-        <span className="transition duration-300 group-hover:rotate-0 group-hover:scale-110" style={{ transform: `rotate(${tilt * 4}deg)` }}>
-          <EngineIcon name={c.engine} size={88} className="drop-shadow-[0_6px_6px_rgba(29,53,87,.18)] sm:h-[104px] sm:w-[104px]" />
-        </span>
+        {c.image_url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- URL dari Supabase Storage / unggahan admin
+          <img src={c.image_url} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+        ) : (
+          <>
+            <span className="absolute -bottom-6 h-12 w-[80%] rounded-[50%] opacity-60" style={{ background: `color-mix(in srgb, ${c.color} 35%, white)` }} aria-hidden />
+            <span className="transition duration-300 group-hover:rotate-0 group-hover:scale-110" style={{ transform: `rotate(${tilt * 4}deg)` }}>
+              <EngineIcon name={c.engine} size={88} className="drop-shadow-[0_6px_6px_rgba(29,53,87,.18)] sm:h-[104px] sm:w-[104px]" />
+            </span>
+          </>
+        )}
       </span>
       <span className="mt-2.5 px-1 font-display text-[19px] font-semibold leading-tight sm:text-[22px]">{c.name}</span>
       <span className="mb-2.5 mt-0.5 px-1 text-[13px] font-extrabold" style={{ color: `color-mix(in srgb, ${c.color} 65%, black)` }}>

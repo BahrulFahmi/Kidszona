@@ -7,7 +7,7 @@ import { repo } from "@/lib/repo";
 import type { Theme } from "@/lib/types";
 import { Badge, Button, Field, Modal, Spinner, inputCls } from "../ui";
 import { PageHeader } from "./admin-shell";
-import { formatDate, fromLocalInput, slugify, toLocalInput, useAdminData } from "./admin-utils";
+import { AssetInput, formatDate, fromLocalInput, slugify, toLocalInput, useAdminData } from "./admin-utils";
 
 const loadThemes = async () => {
   const [themes, activities] = await Promise.all([repo.listThemes(true), repo.adminListActivities()]);
@@ -65,8 +65,13 @@ export function ThemeAdmin() {
               const count = data.activities.filter((a) => a.theme_slug === t.slug).length;
               return (
                 <li key={t.slug} className="flex items-center gap-4 px-4 py-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-xl text-2xl" style={{ background: `${t.color}22` }}>
-                    {t.emoji}
+                  <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl text-2xl" style={{ background: `${t.color}22` }}>
+                    {t.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- URL dari Supabase Storage / unggahan admin
+                      <img src={t.image_url} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      t.emoji
+                    )}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2 font-bold">
@@ -138,6 +143,9 @@ function ThemeForm({ initial, suggestedDate, onDone }: { initial: Theme | null; 
       </Field>
       <Field label="Tagline" hint="Opsional, tampil di banner beranda.">
         <input value={t.tagline ?? ""} onChange={(e) => set({ tagline: e.target.value })} className={inputCls} />
+      </Field>
+      <Field label="Foto banner (opsional)" hint="Rasio 1:1 (persegi), mis. 600×600 px. Menggantikan emoji besar di banner beranda.">
+        <AssetInput value={t.image_url ?? ""} onChange={(url) => set({ image_url: url })} folder="themes" accept="image/*" />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Tanggal tayang" hint="Disarankan Sabtu 06:00.">

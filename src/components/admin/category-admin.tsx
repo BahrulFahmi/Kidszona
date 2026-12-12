@@ -8,7 +8,7 @@ import { ENGINE_LABEL, type CategoryRow, type Engine, type Subcategory } from "@
 import { CATEGORY_ICONS, CategoryIcon } from "../category-icon";
 import { Badge, Button, Field, Modal, Spinner, inputCls } from "../ui";
 import { PageHeader } from "./admin-shell";
-import { slugify, useAdminData } from "./admin-utils";
+import { AssetInput, slugify, useAdminData } from "./admin-utils";
 
 const loadCategories = async () => {
   const [categories, subcategories, activities] = await Promise.all([repo.listCategories(true), repo.listSubcategories(true), repo.adminListActivities()]);
@@ -60,8 +60,13 @@ export function CategoryAdmin() {
           return (
             <div key={c.slug} className="surface rounded-2xl p-4">
             <div className="flex items-center gap-3">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white" style={{ background: c.color }}>
-                <CategoryIcon name={c.icon} size={20} />
+              <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl text-white" style={{ background: c.color }}>
+                {c.image_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- URL dari Supabase Storage / unggahan admin
+                  <img src={c.image_url} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <CategoryIcon name={c.icon} size={20} />
+                )}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 truncate font-bold">
@@ -293,6 +298,9 @@ function CategoryForm({ initial, nextOrder, onDone }: { initial: CategoryRow | n
           ))}
         </div>
       </div>
+      <Field label="Foto kartu (opsional)" hint="Rasio 1:1 (persegi), mis. 600×600 px. Menggantikan ikon di kartu menu beranda.">
+        <AssetInput value={c.image_url ?? ""} onChange={(url) => set({ image_url: url })} folder="categories" accept="image/*" />
+      </Field>
       <div>
         <p className="mb-1.5 text-sm font-bold">Warna</p>
         <div className="flex flex-wrap gap-1.5">

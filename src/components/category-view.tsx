@@ -52,8 +52,13 @@ export function CategoryView() {
             <span className="absolute -right-6 -top-8 rotate-12 opacity-20">
               <EngineIcon name={category.engine} size={160} />
             </span>
-            <span className="relative grid h-16 w-16 place-items-center rounded-2xl border-[2.5px] border-navy bg-white shadow-[0_3px_0_var(--color-navy)]">
-              <EngineIcon name={category.engine} size={46} />
+            <span className="relative grid h-16 w-16 place-items-center overflow-hidden rounded-2xl border-[2.5px] border-navy bg-white shadow-[0_3px_0_var(--color-navy)]">
+              {category.image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element -- URL dari Supabase Storage / unggahan admin
+                <img src={category.image_url} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <EngineIcon name={category.engine} size={46} />
+              )}
             </span>
           </>
         )}
