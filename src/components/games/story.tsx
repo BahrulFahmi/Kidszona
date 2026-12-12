@@ -303,17 +303,21 @@ function TextStory({ title, config }: { title: string; config: StoryConfig }) {
 
         {page >= 0 && (
           <>
-            <NavArrow side="left" onClick={() => go(page - 1)} label="Halaman sebelumnya" />
-            <NavArrow side="right" onClick={() => go(page + 1)} label={page === pages.length - 1 ? "Selesai" : "Halaman berikutnya"} />
+            <NavArrow side="left" onClick={() => go(page - 1)} label="Halaman sebelumnya" className="max-lg:hidden" />
+            <NavArrow side="right" onClick={() => go(page + 1)} label={page === pages.length - 1 ? "Selesai" : "Halaman berikutnya"} className="max-lg:hidden" />
           </>
         )}
       </div>
 
       {page >= 0 && (
-        <div className="flex items-center justify-center gap-2 pb-4" aria-label={`Halaman ${page + 1} dari ${pages.length}`}>
-          {pages.map((_, i) => (
-            <span key={i} className={`h-3 rounded-full transition-all ${i === page ? "w-8 bg-tangerine" : i < page ? "w-3 bg-tangerine/50" : "w-3 bg-navy/15"}`} />
-          ))}
+        <div className="flex items-center justify-center gap-3 px-3 pb-4">
+          <NavArrow inline side="left" onClick={() => go(page - 1)} label="Halaman sebelumnya" className="lg:hidden" />
+          <div className="flex flex-1 items-center justify-center gap-2 lg:flex-none" aria-label={`Halaman ${page + 1} dari ${pages.length}`}>
+            {pages.map((_, i) => (
+              <span key={i} className={`h-3 rounded-full transition-all ${i === page ? "w-8 bg-tangerine" : i < page ? "w-3 bg-tangerine/50" : "w-3 bg-navy/15"}`} />
+            ))}
+          </div>
+          <NavArrow inline side="right" onClick={() => go(page + 1)} label={page === pages.length - 1 ? "Selesai" : "Halaman berikutnya"} className="lg:hidden" />
         </div>
       )}
 
@@ -370,16 +374,17 @@ export function Illustration({ src, big = false }: { src: string; big?: boolean 
   );
 }
 
-function NavArrow({ side, onClick, label }: { side: "left" | "right"; onClick: () => void; label: string }) {
+/** `inline`: tidak melayang di samping kartu (dipakai di baris bawah pada layar sempit). */
+function NavArrow({ side, onClick, label, inline, className = "" }: { side: "left" | "right"; onClick: () => void; label: string; inline?: boolean; className?: string }) {
   const Icon = side === "left" ? ChevronLeft : ChevronRight;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`btn3d absolute top-1/2 z-10 grid h-16 w-16 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-white sm:h-[72px] sm:w-[72px] ${
-        side === "left" ? "left-1 bg-navy/80 sm:left-3" : "btn-orange right-1 sm:right-3"
-      }`}
+      className={`btn3d grid shrink-0 cursor-pointer place-items-center rounded-full text-white ${
+        inline ? "h-14 w-14" : "absolute top-1/2 z-10 h-16 w-16 -translate-y-1/2 sm:h-[72px] sm:w-[72px]"
+      } ${side === "left" ? `bg-navy/80 ${inline ? "" : "left-1 sm:left-3"}` : `btn-orange ${inline ? "" : "right-1 sm:right-3"}`} ${className}`}
     >
       <Icon size={36} strokeWidth={3} />
     </button>

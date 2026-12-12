@@ -3,6 +3,7 @@ import { Check, X } from "lucide-react";
 import { DeletedNotice } from "@/components/deleted-notice";
 import { HelpButton } from "@/components/help-button";
 import { ActivityShowcase } from "@/components/landing/activity-showcase";
+import { AppScreens } from "@/components/landing/app-screens";
 import { HeroDemo } from "@/components/landing/hero-demo";
 import { LandingHeader } from "@/components/landing/landing-header";
 import {
@@ -13,6 +14,7 @@ import {
   RotatingWord,
 } from "@/components/landing/motion-kit";
 import { ParentDemo } from "@/components/landing/parent-demo";
+import { Testimonials } from "@/components/landing/testimonials";
 import { Logo } from "@/components/ui";
 import { FAQ } from "@/lib/faq";
 import { PLANS } from "@/lib/plans";
@@ -200,6 +202,9 @@ export default function Landing() {
             </div>
           </section>
 
+          {/* ───────── Tangkapan layar asli ───────── */}
+          <AppScreens />
+
           {/* ───────── Aman ───────── */}
           <section className="mx-auto max-w-6xl px-5 py-16">
             <Reveal>
@@ -280,6 +285,9 @@ export default function Landing() {
               </div>
             </div>
           </section>
+
+          {/* ───────── Testimoni (muncul hanya bila ada ulasan nyata) ───────── */}
+          <Testimonials />
 
           {/* ───────── Langkah ───────── */}
           <section className="mx-auto max-w-5xl px-5 py-16">

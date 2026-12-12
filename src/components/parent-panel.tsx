@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Crown, LogOut, Shield, Star, Timer, Trophy } from "lucide-react";
+import { BarChart3, Check, Crown, LogOut, Settings2, Shield, Star, Timer, Trophy, UserRound } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { GuardedLink, useConfirm } from "@/lib/confirm";
 import { PLANS } from "@/lib/plans";
@@ -69,14 +69,33 @@ function Segmented<T extends string | number>({ options, value, onChange }: { op
   );
 }
 
+type Tab = "laporan" | "pengaturan" | "langganan" | "akun";
+const TABS: { id: Tab; label: string; icon: typeof Star }[] = [
+  { id: "laporan", label: "Laporan", icon: BarChart3 },
+  { id: "pengaturan", label: "Pengaturan", icon: Settings2 },
+  { id: "langganan", label: "Langganan", icon: Crown },
+  { id: "akun", label: "Akun", icon: UserRound },
+];
+// Tautan seperti /dunia/orang-tua#langganan langsung membuka tab itu.
+const tabFromHash = (): Tab => {
+  const h = window.location.hash.slice(1);
+  return TABS.some((t) => t.id === h) ? (h as Tab) : "laporan";
+};
+
 function ParentDashboard() {
   const { profile, refresh, signOut } = useAuth();
   const { confirmSignOut } = useConfirm();
   const s = useSettings();
   const [name, setName] = useState(profile?.full_name ?? "");
   const [saved, setSaved] = useState(false);
+  // Dasbor hanya dirender di klien setelah gerbang orang tua dibuka, jadi aman membaca hash.
+  const [tab, setTab] = useState<Tab>(tabFromHash);
   if (!profile) return null;
   const premium = isPremiumProfile(profile);
+  const pick = (t: Tab) => {
+    setTab(t);
+    history.replaceState(null, "", `#${t}`);
+  };
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5 p-4 sm:p-6">
@@ -95,115 +114,140 @@ function ParentDashboard() {
         </button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Stat icon={<Star size={18} />} label="Bintang terkumpul" value={s.stars} tone="#FFD166" />
-        <Stat icon={<Trophy size={18} />} label="Aktivitas selesai" value={s.completed} tone="#52B788" />
-        <Stat icon={<Timer size={18} />} label="Batas waktu layar" value={s.screenLimit ? `${s.screenLimit} mnt` : "—"} tone="#2EC4B6" />
-      </div>
-
-      <ActivityReport />
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Panel title="Pengaturan anak" description="Berlaku di perangkat ini.">
-          <div className="space-y-5">
-            <div>
-              <p className="mb-2 text-sm font-bold">Rentang usia konten</p>
-              <Segmented options={AGES} value={s.ageFilter} onChange={(v) => s.update({ ageFilter: v })} />
-            </div>
-            <div>
-              <p className="mb-2 text-sm font-bold">Batas waktu layar per sesi</p>
-              <Segmented options={LIMITS} value={s.screenLimit} onChange={(v) => {
-                sessionStorage.removeItem("dmk.session.start");
-                s.update({ screenLimit: v });
-              }} />
-              <p className="mt-1.5 text-xs text-muted">Saat waktu habis, layar istirahat muncul dan hanya orang tua yang bisa melanjutkan.</p>
-            </div>
-            <label className="flex cursor-pointer items-center justify-between gap-4">
-              <span>
-                <span className="block text-sm font-bold">Mode tenang</span>
-                <span className="text-xs text-muted">Matikan efek suara dan pelafalan.</span>
-              </span>
-              <input type="checkbox" checked={s.muted} onChange={(e) => s.update({ muted: e.target.checked })} className="h-5 w-5 cursor-pointer accent-[#FF8A3D]" />
-            </label>
-            <Button variant="secondary" size="sm" onClick={() => s.update({ stars: 0, completed: 0 })}>
-              Atur ulang bintang & statistik
-            </Button>
-          </div>
-        </Panel>
-
-        <Panel title="Akun" description="Informasi akun orang tua.">
-          <div className="mb-4 flex items-center gap-3">
-            <Avatar profile={profile} size={44} />
-            <div className="min-w-0">
-              <p className="truncate font-bold">{profile.full_name || "Tanpa nama"}</p>
-              <p className="truncate text-sm text-muted">{profile.email}</p>
-            </div>
-          </div>
-          <form
-            className="flex items-end gap-2"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              await repo.updateMyName(name.trim());
-              await refresh();
-              setSaved(true);
-            }}
+      <div role="tablist" aria-label="Bagian panel" className="grid grid-cols-4 gap-1 rounded-2xl border-2 border-navy bg-white p-1">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls={`panel-${id}`}
+            onClick={() => pick(id)}
+            className={`flex h-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-extrabold transition min-[420px]:text-xs sm:h-11 sm:flex-row sm:gap-2 sm:text-[15px] ${tab === id ? "bg-buttercup text-navy shadow-[0_2px_0_#1D3557]" : "text-muted hover:bg-mist hover:text-navy"}`}
           >
-            <div className="flex-1">
-              <Field label="Nama tampilan">
-                <input value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} className={inputCls} />
-              </Field>
-            </div>
-            <Button type="submit" variant="secondary">{saved ? <><Check size={16} /> Tersimpan</> : "Simpan"}</Button>
-          </form>
-        </Panel>
+            <Icon size={17} /> {label}
+          </button>
+        ))}
       </div>
 
-      <section id="langganan">
-        <Panel
-          title="Langganan"
-          description="Kelola paket keluarga Anda."
-          actions={<Badge tone={premium ? "premium" : "muted"}>{premium ? "Premium aktif" : "Paket gratis"}</Badge>}
-        >
-          {premium && profile.premium_until && (
-            <p className="mb-4 text-sm">
-              Premium berlaku hingga <strong>{new Date(profile.premium_until).toLocaleDateString("id-ID", { dateStyle: "long" })}</strong>.
-            </p>
-          )}
-          <div className="grid gap-4 md:grid-cols-2">
-            {PLANS.map((p) => {
-              const current = (p.id === "premium") === premium;
-              return (
-                <div key={p.id} className={`rounded-2xl border p-5 ${p.id === "premium" ? "border-tangerine/50 bg-gradient-to-br from-tangerine/5 to-berry/5" : "border-line"}`}>
-                  <div className="flex items-center justify-between">
-                    <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
-                      {p.id === "premium" && <Crown size={18} className="text-tangerine" />} {p.name}
-                    </h3>
-                    {current && <Badge tone="success">Paket Anda</Badge>}
-                  </div>
-                  <p className="mt-1">
-                    <span className="font-display text-2xl font-semibold">{p.price}</span> <span className="text-sm text-muted">{p.period}</span>
-                  </p>
-                  <ul className="mt-3 space-y-1.5 text-sm">
-                    {p.features.map((f) => (
-                      <li key={f} className="flex gap-2">
-                        <Check size={16} className="mt-0.5 shrink-0 text-mint" /> {f}
-                      </li>
-                    ))}
-                  </ul>
-                  {p.id === "premium" && !premium && (
-                    <Button className="mt-4 w-full" disabled title="Pembayaran online segera tersedia">
-                      Upgrade ke Premium
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-5">
+        {tab === "laporan" && (
+          <>
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            <Stat icon={<Star size={18} />} label="Bintang terkumpul" value={s.stars} tone="#FFD166" />
+            <Stat icon={<Trophy size={18} />} label="Aktivitas selesai" value={s.completed} tone="#52B788" />
+            <Stat icon={<Timer size={18} />} label="Batas waktu layar" value={s.screenLimit ? `${s.screenLimit} mnt` : "—"} tone="#2EC4B6" />
           </div>
-          {!premium && <p className="mt-3 text-xs text-muted">Pembayaran online segera tersedia. Sementara itu, aktivasi Premium dilakukan oleh admin.</p>}
-        </Panel>
-      </section>
+            <ActivityReport />
+          </>
+        )}
 
-      <AccountPrivacy />
+        {tab === "pengaturan" && (
+          <Panel title="Pengaturan anak" description="Berlaku di perangkat ini.">
+            <div className="space-y-5">
+              <div>
+                <p className="mb-2 text-sm font-bold">Rentang usia konten</p>
+                <Segmented options={AGES} value={s.ageFilter} onChange={(v) => s.update({ ageFilter: v })} />
+              </div>
+              <div>
+                <p className="mb-2 text-sm font-bold">Batas waktu layar per sesi</p>
+                <Segmented options={LIMITS} value={s.screenLimit} onChange={(v) => {
+                  sessionStorage.removeItem("dmk.session.start");
+                  s.update({ screenLimit: v });
+                }} />
+                <p className="mt-1.5 text-xs text-muted">Saat waktu habis, layar istirahat muncul dan hanya orang tua yang bisa melanjutkan.</p>
+              </div>
+              <label className="flex cursor-pointer items-center justify-between gap-4">
+                <span>
+                  <span className="block text-sm font-bold">Mode tenang</span>
+                  <span className="text-xs text-muted">Matikan efek suara dan pelafalan.</span>
+                </span>
+                <input type="checkbox" checked={s.muted} onChange={(e) => s.update({ muted: e.target.checked })} className="h-5 w-5 cursor-pointer accent-[#FF8A3D]" />
+              </label>
+              <Button variant="secondary" size="sm" onClick={() => s.update({ stars: 0, completed: 0 })}>
+                Atur ulang bintang & statistik
+              </Button>
+            </div>
+          </Panel>
+        )}
+
+        {tab === "langganan" && (
+          <Panel
+            title="Langganan"
+            description="Kelola paket keluarga Anda."
+            actions={<Badge tone={premium ? "premium" : "muted"}>{premium ? "Premium aktif" : "Paket gratis"}</Badge>}
+          >
+            {premium && profile.premium_until && (
+              <p className="mb-4 text-sm">
+                Premium berlaku hingga <strong>{new Date(profile.premium_until).toLocaleDateString("id-ID", { dateStyle: "long" })}</strong>.
+              </p>
+            )}
+            <div className="grid gap-4 md:grid-cols-2">
+              {PLANS.map((p) => {
+                const current = (p.id === "premium") === premium;
+                return (
+                  <div key={p.id} className={`rounded-2xl border p-5 ${p.id === "premium" ? "border-tangerine/50 bg-gradient-to-br from-tangerine/5 to-berry/5" : "border-line"}`}>
+                    <div className="flex items-center justify-between">
+                      <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
+                        {p.id === "premium" && <Crown size={18} className="text-tangerine" />} {p.name}
+                      </h3>
+                      {current && <Badge tone="success">Paket Anda</Badge>}
+                    </div>
+                    <p className="mt-1">
+                      <span className="font-display text-2xl font-semibold">{p.price}</span> <span className="text-sm text-muted">{p.period}</span>
+                    </p>
+                    <ul className="mt-3 space-y-1.5 text-sm">
+                      {p.features.map((f) => (
+                        <li key={f} className="flex gap-2">
+                          <Check size={16} className="mt-0.5 shrink-0 text-mint" /> {f}
+                        </li>
+                      ))}
+                    </ul>
+                    {p.id === "premium" && !premium && (
+                      <Button className="mt-4 w-full" disabled title="Pembayaran online segera tersedia">
+                        Upgrade ke Premium
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {!premium && <p className="mt-3 text-xs text-muted">Pembayaran online segera tersedia. Sementara itu, aktivasi Premium dilakukan oleh admin.</p>}
+          </Panel>
+        )}
+
+        {tab === "akun" && (
+          <>
+          <Panel title="Akun" description="Informasi akun orang tua.">
+            <div className="mb-4 flex items-center gap-3">
+              <Avatar profile={profile} size={44} />
+              <div className="min-w-0">
+                <p className="truncate font-bold">{profile.full_name || "Tanpa nama"}</p>
+                <p className="truncate text-sm text-muted">{profile.email}</p>
+              </div>
+            </div>
+            <form
+              className="flex items-end gap-2"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await repo.updateMyName(name.trim());
+                await refresh();
+                setSaved(true);
+              }}
+            >
+              <div className="flex-1">
+                <Field label="Nama tampilan">
+                  <input value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} className={inputCls} />
+                </Field>
+              </div>
+              <Button type="submit" variant="secondary">{saved ? <><Check size={16} /> Tersimpan</> : "Simpan"}</Button>
+            </form>
+          </Panel>
+            <AccountPrivacy />
+          </>
+        )}
+      </div>
 
       <p className="pb-4 text-center text-xs text-muted">Kami tidak menampilkan iklan dan tidak meminta data pribadi anak. Karya anak tersimpan di perangkat ini.</p>
     </div>
@@ -212,13 +256,13 @@ function ParentDashboard() {
 
 function Stat({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: React.ReactNode; tone: string }) {
   return (
-    <div className="flex items-center gap-3 surface rounded-2xl p-4">
-      <span className="grid h-10 w-10 place-items-center rounded-xl text-navy" style={{ background: `${tone}33` }}>
+    <div className="flex flex-col items-start gap-2 surface rounded-2xl p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+      <span className="grid h-8 w-8 place-items-center rounded-xl text-navy sm:h-10 sm:w-10" style={{ background: `${tone}33` }}>
         {icon}
       </span>
-      <div>
-        <p className="text-xs font-bold text-muted">{label}</p>
-        <p className="font-display text-xl font-semibold">{value}</p>
+      <div className="min-w-0">
+        <p className="text-[11px] font-bold leading-tight text-muted sm:text-xs">{label}</p>
+        <p className="font-display text-lg font-semibold sm:text-xl">{value}</p>
       </div>
     </div>
   );

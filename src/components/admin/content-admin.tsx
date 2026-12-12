@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Crown, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Crown, Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useConfirm } from "@/lib/confirm";
 import { repo } from "@/lib/repo";
 import type { Activity } from "@/lib/types";
@@ -19,6 +19,28 @@ const loadContent = async () => {
   ]);
   return { activities, categories, subcategories, themes, now: Date.now() };
 };
+
+// Buka di tab baru seperti yang dilihat anak. Konten terjadwal belum bisa dibuka anak.
+function PreviewBtn({ a, live, wide }: { a: Activity; live: boolean; wide?: boolean }) {
+  return (
+    live ? (
+      <a
+        href={`/dunia/main?id=${encodeURIComponent(a.id)}`}
+        target="_blank"
+        rel="noopener"
+        title="Lihat sebagai anak"
+        aria-label={`Lihat ${a.title} sebagai anak`}
+        className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-2.5 text-sm font-bold text-navy transition hover:bg-mist ${wide ? "flex-1 border-2 border-line" : ""}`}
+      >
+        <Eye size={15} /> {wide && "Lihat sebagai anak"}
+      </a>
+    ) : (
+      <span title="Belum tayang, anak belum bisa membukanya" className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-2.5 text-sm font-bold text-muted/60 ${wide ? "flex-1 border-2 border-dashed border-line" : ""}`}>
+        <Eye size={15} /> {wide && "Belum tayang"}
+      </span>
+    )
+  );
+}
 
 export function ContentAdmin() {
   const { data, error, reload } = useAdminData(loadContent);
@@ -85,7 +107,49 @@ export function ContentAdmin() {
         </select>
       </div>
 
-      <div className="overflow-x-auto surface rounded-2xl">
+      <ul className="grid gap-3 md:hidden">
+        {rows.map((a) => {
+          const live = Date.parse(a.publish_at) <= data.now;
+          const category = data.categories.find((c) => c.slug === a.category);
+          const sub = data.subcategories.find((x) => x.id === a.subcategory_id);
+          return (
+            <li key={a.id} className="surface rounded-2xl p-3">
+              <div className="flex gap-3">
+                <Thumb src={a.thumbnail_url} className="h-16 w-16 shrink-0 rounded-xl border border-line bg-mist p-0.5 text-3xl" />
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 font-bold leading-tight">
+                    <span className="truncate">{a.title}</span> {a.is_premium && <Crown size={14} className="shrink-0 text-tangerine" />}
+                  </p>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: category?.color }} />
+                    <span className="truncate">
+                      {category?.name ?? a.category}
+                      {sub && ` · ${sub.emoji} ${sub.name}`}
+                    </span>
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+                    <Badge tone={live ? "success" : "warn"}>{live ? "Tayang" : "Terjadwal"}</Badge>
+                    <span>{formatDate(a.publish_at)}</span>
+                    <span>· {a.age_group === "all" ? "Semua usia" : `${a.age_group} th`}</span>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 flex gap-1.5 border-t border-line pt-3">
+                <PreviewBtn a={a} live={live} wide />
+                <Button variant="secondary" size="sm" onClick={() => setEditing(a)} aria-label={`Ubah ${a.title}`}>
+                  <Pencil size={15} /> Ubah
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => remove(a)} disabled={busyId === a.id} aria-label={`Hapus ${a.title}`} className="text-red-600">
+                  <Trash2 size={15} />
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+        {rows.length === 0 && <li className="surface rounded-2xl px-4 py-10 text-center text-muted">Tidak ada konten.</li>}
+      </ul>
+
+      <div className="hidden overflow-x-auto surface rounded-2xl md:block">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="border-b border-line bg-mist/60 text-left text-xs font-extrabold uppercase tracking-wider text-muted">
             <tr>
@@ -130,6 +194,7 @@ export function ContentAdmin() {
                   </td>
                   <td className="px-4 py-2.5">
                     <div className="flex justify-end gap-1">
+                      <PreviewBtn a={a} live={live} />
                       <Button variant="ghost" size="sm" onClick={() => setEditing(a)} aria-label={`Ubah ${a.title}`}>
                         <Pencil size={15} />
                       </Button>
