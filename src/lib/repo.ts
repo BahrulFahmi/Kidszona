@@ -520,9 +520,10 @@ const demoRepo: Repo = {
     return db.activities
       .filter((a) => Date.parse(a.publish_at) <= now)
       .sort(byPublishDesc)
-      .map(({ id, title, category, subcategory_id, theme_slug, age_group, thumbnail_url, is_premium, publish_at }) => ({
+      .map(({ id, title, category, subcategory_id, theme_slug, age_group, thumbnail_url, is_premium, publish_at, config }) => ({
         id, title, category, subcategory_id: subcategory_id ?? null, theme_slug, age_group, thumbnail_url, is_premium, publish_at,
         archived: !!theme_slug && theme_slug !== cur,
+        reference_url: (config as { reference_url?: string }).reference_url || null,
       }));
   },
   async getActivity(id) {

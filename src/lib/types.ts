@@ -129,6 +129,8 @@ export interface ActivityCard {
   publish_at: string;
   /** Konten tema pekan lalu (arsip tema) — khusus Premium */
   archived?: boolean;
+  /** Gambar contoh berwarna (mewarnai): sampul kartu sebelum dikerjakan */
+  reference_url?: string | null;
 }
 
 /** Kartu terkunci untuk pengguna ini: konten Premium atau arsip tema */

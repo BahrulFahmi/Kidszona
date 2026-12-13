@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Check, Lock, Pencil, Play } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { useDrafts } from "@/lib/drafts";
 import { isNew, useCatalog } from "@/lib/catalog";
 import { play } from "@/lib/sound";
 import { cardStatus, useStars, type CardStatus } from "@/lib/stars";
@@ -18,6 +19,8 @@ export function ContentGrid({ cards, empty = "Belum ada konten di sini." }: { ca
   const { profile } = useAuth();
   const premium = isPremiumProfile(profile);
   const progress = useStars();
+  const { drafts } = useDrafts(profile?.id);
+  const draftOf = new Map(drafts.map((d) => [d.activityId, d]));
 
   if (cards.length === 0) {
     return <div className="chunk-soft rounded-[24px] p-10 text-center font-display text-lg text-muted">{empty}</div>;
@@ -30,6 +33,10 @@ export function ContentGrid({ cards, empty = "Belum ada konten di sini." }: { ca
         const color = cat?.color ?? "#3A86FF";
         const locked = isLockedCard(card, premium);
         const status = cardStatus(progress, card.id, isNew(card.publish_at, now));
+        // Sampul: hasil karya anak bila sudah selesai; sebelumnya contoh berwarna (mewarnai)
+        const draft = draftOf.get(card.id);
+        const ownWork = draft && (draft.finished || status?.kind === "done") ? draft.thumb : null;
+        const cover = ownWork ?? (card.reference_url || card.thumbnail_url);
         return (
           <li key={card.id}>
             <Link
@@ -47,7 +54,7 @@ export function ContentGrid({ cards, empty = "Belum ada konten di sini." }: { ca
                 <span className="absolute -right-6 -top-6 h-20 w-20 rounded-full opacity-25" style={{ background: color }} aria-hidden />
                 <span className="absolute -bottom-8 -left-5 h-16 w-16 rounded-full opacity-15" style={{ background: color }} aria-hidden />
                 <Thumb
-                  src={card.thumbnail_url}
+                  src={cover}
                   alt=""
                   className={`absolute inset-0 h-full w-full p-4 text-5xl drop-shadow-[0_6px_8px_rgba(29,53,87,.15)] transition-transform duration-300 group-hover:scale-[1.06] ${locked ? "opacity-55 grayscale-[30%]" : ""}`}
                 />
