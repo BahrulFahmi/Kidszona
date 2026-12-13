@@ -69,7 +69,7 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
   const [subId, setSubId] = useState(initial?.subcategory_id ?? "");
   const [themeSlug, setThemeSlug] = useState(initial?.theme_slug ?? "");
   const [age, setAge] = useState<AgeGroup>(initial?.age_group ?? "all");
-  const [premium, setPremium] = useState(initial?.is_premium ?? false);
+  const [alwaysFree, setAlwaysFree] = useState(initial?.always_free ?? false);
   const [publishAt, setPublishAt] = useState(() => toLocalInput(initial?.publish_at ?? new Date().toISOString()));
   const [thumb, setThumb] = useState(initial?.thumbnail_url ?? "");
   const [pdf, setPdf] = useState(initial?.printable_pdf_url ?? "");
@@ -204,7 +204,8 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
         age_group: age,
         thumbnail_url: thumbnail,
         printable_pdf_url: pdf || null,
-        is_premium: premium,
+        is_premium: !alwaysFree,
+        always_free: alwaysFree,
         publish_at: fromLocalInput(publishAt),
         config,
       });
@@ -534,10 +535,10 @@ export function ContentEditor({ initial, categories, subcategories, themes, onSa
           </Field>
           <label className="flex cursor-pointer items-center justify-between self-start rounded-xl border border-line bg-white p-3 sm:mt-6">
             <span>
-              <span className="block text-sm font-bold">Konten premium</span>
-              <span className="text-xs text-muted">Hanya untuk pelanggan</span>
+              <span className="block text-sm font-bold">Selalu gratis</span>
+              <span className="text-xs text-muted">Terbuka untuk akun Gratis setiap pekan. Biarkan mati untuk konten Premium.</span>
             </span>
-            <input type="checkbox" checked={premium} onChange={(e) => setPremium(e.target.checked)} className="h-5 w-5 cursor-pointer accent-[#FF8A3D]" />
+            <input type="checkbox" checked={alwaysFree} onChange={(e) => setAlwaysFree(e.target.checked)} className="h-5 w-5 shrink-0 cursor-pointer accent-[#FF8A3D]" />
           </label>
         </div>
       </Section>

@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
 import { deleteDraft, useDrafts, type Draft } from "@/lib/drafts";
 import { printImage, safeFileName } from "@/lib/media";
+import { isYearlyProfile } from "@/lib/types";
 import { play } from "@/lib/sound";
 import { EngineIcon } from "./engine-icon";
 import { Spinner } from "./ui";
@@ -58,8 +59,11 @@ export function DraftCard({ draft, onDelete }: { draft: Draft; onDelete?: () => 
 const FRAMES = ["#FF8A3D", "#2EC4B6", "#FF5D8F", "#8338EC", "#3A86FF", "#52B788"];
 
 /** Karya dipajang berbingkai, dengan tombol lanjutkan, cetak, unduh, hapus */
-function FramedArt({ draft, index, onDelete }: { draft: Draft; index: number; onDelete: () => void }) {
-  const frame = FRAMES[index % FRAMES.length];
+/** Bingkai emas eksklusif paket Tahunan */
+const GOLD = "linear-gradient(135deg,#FFE9A8 0%,#E9B949 35%,#FFF3C4 55%,#C9962B 100%)";
+
+function FramedArt({ draft, index, onDelete, gold = false }: { draft: Draft; index: number; onDelete: () => void; gold?: boolean }) {
+  const frame = gold ? GOLD : FRAMES[index % FRAMES.length];
   const tilt = [-2, 1.5, -1, 2, -1.5, 1][index % 6];
   const src = () => (draft.image ? URL.createObjectURL(draft.image) : draft.thumb);
   const doPrint = () => {
@@ -90,7 +94,12 @@ function FramedArt({ draft, index, onDelete }: { draft: Draft; index: number; on
       {/* paku + tali gantungan */}
       <span className="relative z-10 -mb-1 h-4 w-4 rounded-full border-2 border-navy bg-buttercup shadow-[0_2px_0_var(--color-navy)]" aria-hidden />
       <span className="h-3 w-px bg-navy/50" aria-hidden />
-      <div className="relative w-full rounded-[18px] border-[3px] border-navy p-2 shadow-[0_6px_0_var(--color-navy)]" style={{ background: frame }}>
+      <div className={`relative w-full rounded-[18px] border-[3px] border-navy shadow-[0_6px_0_var(--color-navy)] ${gold ? "p-2.5" : "p-2"}`} style={{ background: frame }}>
+        {gold && (
+          <span className="absolute -left-2.5 -top-2.5 z-10 grid h-8 w-8 place-items-center rounded-full border-2 border-navy bg-[#FFF6D6] text-base shadow-[0_2px_0_var(--color-navy)]" title="Bingkai Sahabat Kidszona" aria-hidden>
+            🏅
+          </span>
+        )}
         <button
           type="button"
           onClick={onDelete}
@@ -131,6 +140,7 @@ export function KaryakuPage() {
   const { profile } = useAuth();
   const { confirm } = useConfirm();
   const { status, drafts, reload } = useDrafts(profile?.id);
+  const yearly = isYearlyProfile(profile);
   const pending = drafts.filter((d) => !d.finished);
   const finished = drafts.filter((d) => d.finished);
 
@@ -180,15 +190,15 @@ export function KaryakuPage() {
         </div>
       ) : (
         <>
-          <Wall title="Belum selesai" emoji="🖍️" items={pending} onDelete={remove} />
-          <Wall title="Sudah selesai" emoji="🏆" items={finished} onDelete={remove} offset={pending.length} />
+          <Wall title="Belum selesai" emoji="🖍️" items={pending} onDelete={remove} gold={yearly} />
+          <Wall title="Sudah selesai" emoji="🏆" items={finished} onDelete={remove} offset={pending.length} gold={yearly} />
         </>
       )}
     </div>
   );
 }
 
-function Wall({ title, emoji, items, onDelete, offset = 0 }: { title: string; emoji: string; items: Draft[]; onDelete: (d: Draft) => void; offset?: number }) {
+function Wall({ title, emoji, items, onDelete, offset = 0, gold = false }: { title: string; emoji: string; items: Draft[]; onDelete: (d: Draft) => void; offset?: number; gold?: boolean }) {
   if (!items.length) return null;
   return (
     <section>
@@ -198,7 +208,7 @@ function Wall({ title, emoji, items, onDelete, offset = 0 }: { title: string; em
       {/* dinding: garis tipis seperti papan pajangan */}
       <ul className="grid grid-cols-2 gap-x-4 gap-y-7 rounded-[28px] border-2 border-dashed border-navy/15 bg-white/40 p-4 sm:grid-cols-3 sm:gap-x-6 sm:p-6 lg:grid-cols-4 xl:grid-cols-5">
         {items.map((d, i) => (
-          <FramedArt key={d.key} draft={d} index={i + offset} onDelete={() => onDelete(d)} />
+          <FramedArt key={d.key} draft={d} index={i + offset} onDelete={() => onDelete(d)} gold={gold} />
         ))}
       </ul>
     </section>

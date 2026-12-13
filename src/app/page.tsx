@@ -320,9 +320,9 @@ export default function Landing() {
                 Mulai gratis, tingkatkan kapan saja.
               </p>
             </Reveal>
-            <div className="mt-10 grid gap-6 md:grid-cols-2">
+            <div className="mt-10 grid gap-6 md:grid-cols-3">
               {PLANS.map((p, k) => {
-                const featured = p.id === "premium";
+                const featured = p.id === "yearly";
                 return (
                   <Reveal key={p.id} delay={k * 0.12}>
                     <div
@@ -338,10 +338,12 @@ export default function Landing() {
                           aria-hidden
                         />
                       )}
-                      {featured && (
-                        <span className="absolute right-5 top-5 rotate-3 rounded-full border-2 border-navy bg-buttercup px-3 py-0.5 font-display text-sm font-semibold text-navy">
-                          Terlengkap ⭐
+                      {featured ? (
+                        <span className="relative mb-3 inline-block -rotate-2 rounded-full border-2 border-navy bg-buttercup px-3 py-0.5 font-display text-sm font-semibold text-navy">
+                          Paling hemat ⭐
                         </span>
+                      ) : (
+                        <span className="mb-3 hidden h-7 md:block" aria-hidden />
                       )}
                       <h3 className="relative font-display text-2xl font-semibold">
                         {p.name}
@@ -356,6 +358,9 @@ export default function Landing() {
                           {p.period}
                         </span>
                       </p>
+                      {p.note && (
+                        <p className="relative mt-1 text-sm font-bold text-buttercup">{p.note}</p>
+                      )}
                       <ul className="relative mt-6 space-y-2.5">
                         {p.features.map((f) => (
                           <li key={f} className="flex gap-2.5">
@@ -369,9 +374,9 @@ export default function Landing() {
                       </ul>
                       <Link
                         href="/masuk?mode=daftar"
-                        className={`${btnBig} relative mt-7 w-full ${featured ? "btn-sun" : "btn-white"}`}
+                        className={`${btnBig} relative mt-7 w-full ${p.id === "free" ? "btn-white" : "btn-sun"}`}
                       >
-                        {featured ? "Mulai Premium" : "Daftar gratis"}
+                        {p.id === "free" ? "Daftar gratis" : "Coba gratis 7 hari"}
                       </Link>
                     </div>
                   </Reveal>

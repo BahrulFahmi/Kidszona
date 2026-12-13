@@ -60,18 +60,15 @@ export function ContentGrid({ cards, empty = "Belum ada konten di sini." }: { ca
                 />
                 <div className="absolute left-2 top-2 flex gap-1">
                   <StatusBadge status={status} />
-                  {card.archived && (
-                    <Badge tone="premium" className="shadow-sm">
-                      Arsip
+                  {card.free_week && !premium && (
+                    <Badge tone="success" className="!bg-mint !text-white shadow-sm">
+                      Gratis pekan ini
                     </Badge>
                   )}
                 </div>
-                {(card.is_premium || card.archived) && (
-                  <span
-                    className={`absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full shadow-md ${locked ? "bg-navy text-buttercup" : "bg-buttercup text-navy"}`}
-                    title={locked ? (card.archived ? "Arsip tema — khusus Premium" : "Premium — terkunci") : "Premium"}
-                  >
-                    {locked ? <Lock size={13} /> : "★"}
+                {locked && (
+                  <span className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-navy text-buttercup shadow-md" title="Premium — terkunci">
+                    <Lock size={13} />
                   </span>
                 )}
                 {!locked && (

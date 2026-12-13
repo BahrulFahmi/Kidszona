@@ -71,9 +71,10 @@ export function UserAdmin() {
               </label>
               <label className="text-xs font-bold text-muted">
                 Paket
-                <select value={u.plan} onChange={(e) => patch(u, { plan: e.target.value as Plan })} className={`${inputCls} mt-1 h-10`}>
+                <select value={planValue(u)} onChange={(e) => patch(u, planPatch(e.target.value))} className={`${inputCls} mt-1 h-10`}>
                   <option value="free">Gratis</option>
-                  <option value="premium">Premium</option>
+                  <option value="monthly">Premium Bulanan</option>
+                  <option value="yearly">Premium Tahunan</option>
                 </select>
               </label>
               {u.plan === "premium" && (
@@ -121,9 +122,10 @@ export function UserAdmin() {
                   </select>
                 </td>
                 <td className="px-4 py-2.5">
-                  <select value={u.plan} onChange={(e) => patch(u, { plan: e.target.value as Plan })} className={`${inputCls} h-9 w-32`} aria-label="Paket">
+                  <select value={planValue(u)} onChange={(e) => patch(u, planPatch(e.target.value))} className={`${inputCls} h-9 w-44`} aria-label="Paket">
                     <option value="free">Gratis</option>
-                    <option value="premium">Premium</option>
+                    <option value="monthly">Premium Bulanan</option>
+                    <option value="yearly">Premium Tahunan</option>
                   </select>
                 </td>
                 <td className="px-4 py-2.5">
@@ -144,4 +146,13 @@ export function UserAdmin() {
       <p className="mt-3 text-xs text-muted">Kosongkan tanggal untuk Premium tanpa batas waktu. Perubahan peran dan paket hanya bisa dilakukan admin (dijaga di database).</p>
     </>
   );
+}
+
+/** Pilihan paket admin: plan + siklus tagihan */
+function planValue(u: Profile) {
+  return u.plan !== "premium" ? "free" : u.billing === "yearly" ? "yearly" : "monthly";
+}
+function planPatch(v: string): UserPatch {
+  if (v === "free") return { plan: "free" as Plan, billing: "monthly" };
+  return { plan: "premium" as Plan, billing: v === "yearly" ? "yearly" : "monthly" };
 }

@@ -131,11 +131,28 @@ export interface ActivityCard {
   archived?: boolean;
   /** Gambar contoh berwarna (mewarnai): sampul kartu sebelum dikerjakan */
   reference_url?: string | null;
+  /** Selalu terbuka untuk akun Gratis (mis. Kanvas Bebas) */
+  always_free?: boolean;
+  /** Konten gratis pilihan admin untuk pekan ini */
+  free_week?: boolean;
 }
 
-/** Kartu terkunci untuk pengguna ini: konten Premium atau arsip tema */
-export function isLockedCard(card: Pick<ActivityCard, "is_premium" | "archived">, premium: boolean): boolean {
-  return (card.is_premium || !!card.archived) && !premium;
+/** Akun Gratis hanya bisa membuka konten gratis pekan ini dan konten "selalu gratis" */
+export function isLockedCard(card: Pick<ActivityCard, "always_free" | "free_week">, premium: boolean): boolean {
+  return !premium && !card.always_free && !card.free_week;
+}
+
+/** Senin (WIB) dari pekan yang memuat tanggal ini, format YYYY-MM-DD (sama dengan current_week_start()) */
+export function weekStart(d = new Date()): string {
+  const wib = new Date(d.getTime() + 7 * 36e5);
+  const day = (wib.getUTCDay() + 6) % 7;
+  wib.setUTCDate(wib.getUTCDate() - day);
+  return wib.toISOString().slice(0, 10);
+}
+
+export interface FreePick {
+  week_start: string;
+  activity_id: string;
 }
 
 export interface Activity extends ActivityCard {
@@ -152,7 +169,16 @@ export interface Profile {
   role: Role;
   plan: Plan;
   premium_until: string | null;
+  /** Siklus Premium: bulanan atau tahunan (tahunan dapat bonus) */
+  billing?: Billing;
   created_at?: string;
+}
+
+export type Billing = "monthly" | "yearly";
+
+/** Premium tahunan aktif: lencana, bingkai karya, dan rapor bulanan */
+export function isYearlyProfile(p: Profile | null, now = Date.now()): boolean {
+  return !!p && p.role !== "admin" && p.billing === "yearly" && isPremiumProfile(p, now);
 }
 
 export function isPremiumProfile(p: Profile | null, now = Date.now()): boolean {

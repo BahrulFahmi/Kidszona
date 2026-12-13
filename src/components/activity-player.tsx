@@ -70,7 +70,7 @@ export function ActivityPlayer() {
   if (!activity) {
     // Tidak bisa dibuka: premium terkunci atau tidak ada
     const card = cards.find((c) => c.id === id);
-    if (card?.is_premium || card?.archived) return <Paywall title={card.title} archived={!card.is_premium} />;
+    if (card) return <Paywall title={card.title} />;
     return (
       <Message title="Aktivitas tidak ditemukan" text="Mungkin belum terbit atau sudah dihapus.">
         <ButtonLink href="/dunia">Kembali ke beranda</ButtonLink>
@@ -154,7 +154,7 @@ function Message({ title, text, children }: { title: string; text: string; child
   );
 }
 
-function Paywall({ title, archived = false }: { title: string; archived?: boolean }) {
+function Paywall({ title }: { title: string }) {
   return (
     <div className="mx-auto mt-16 max-w-md px-6">
       <div className="surface relative overflow-hidden rounded-3xl p-8 text-center">
@@ -163,11 +163,9 @@ function Paywall({ title, archived = false }: { title: string; archived?: boolea
         <span className="relative mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-b from-[#2B4A72] to-navy text-buttercup shadow-[0_10px_20px_-8px_rgba(29,53,87,.8)]">
           <Crown size={26} />
         </span>
-        <h1 className="mt-4 font-display text-2xl font-semibold">{archived ? `${title} ada di arsip tema` : `${title} adalah konten Premium`}</h1>
+        <h1 className="mt-4 font-display text-2xl font-semibold">{title} adalah konten Premium</h1>
         <p className="mt-2 text-sm text-muted">
-          {archived
-            ? "Tema pekan lalu tersimpan di arsip khusus Premium. Minta Ayah atau Bunda membukanya, atau mainkan tema pekan ini."
-            : "Minta Ayah atau Bunda membuka paket Premium untuk memainkan semua konten."}
+          Akun Gratis bisa memainkan 1 konten pilihan setiap pekan. Minta Ayah atau Bunda membuka paket Premium untuk memainkan semua konten.
         </p>
         <div className="mt-6 flex justify-center gap-2">
           <ButtonLink href="/dunia" variant="secondary">

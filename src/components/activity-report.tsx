@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Clock, Crown, Lock, PlayCircle, Trophy } from "lucide-react";
+import { Check, Clock, Crown, FileDown, Lock, PlayCircle, Trophy } from "lucide-react";
 import { clearActivityLog, useActivityLog, type Visit } from "@/lib/activity-log";
 import { useConfirm } from "@/lib/confirm";
 import type { Engine } from "@/lib/types";
@@ -53,14 +53,79 @@ const startOfDay = (t: number) => {
   return d.getTime();
 };
 
-/** Laporan dari riwayat bermain di perangkat: 7 hari (semua), 30 hari & keterampilan (Premium) */
-export function ActivityReport({ premium = false, onUpgrade }: { premium?: boolean; onUpgrade?: () => void }) {
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Rapor perkembangan satu bulan kalender, dibuka di jendela cetak (simpan sebagai PDF) */
+function printRapor(log: Visit[], monthStart: Date, family: string | null | undefined) {
+  const from = monthStart.getTime();
+  const to = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1).getTime();
+  const v = log.filter((x) => x.at >= from && x.at < to);
+  const month = monthStart.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+  const total = v.reduce((a, x) => a + x.ms, 0);
+  const days = new Set(v.map((x) => startOfDay(x.at))).size;
+  const byEngine = new Map<Engine, { ms: number; n: number; done: number }>();
+  v.forEach((x) => {
+    const e = byEngine.get(x.engine) ?? { ms: 0, n: 0, done: 0 };
+    byEngine.set(x.engine, { ms: e.ms + x.ms, n: e.n + 1, done: e.done + (x.done ? 1 : 0) });
+  });
+  const skills = new Map<string, number>();
+  v.forEach((x) => (SKILLS[x.engine] ?? []).forEach((s) => skills.set(s, (skills.get(s) ?? 0) + x.ms)));
+  const top = [...skills.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const byTitle = new Map<string, number>();
+  v.forEach((x) => byTitle.set(x.title, (byTitle.get(x.title) ?? 0) + 1));
+  const fav = [...byTitle.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const rows = [...byEngine.entries()]
+    .sort((a, b) => b[1].ms - a[1].ms)
+    .map(([e, x]) => `<tr><td>${ENGINE_NAME[e]}</td><td>${x.n}×</td><td>${x.done}</td><td>${dur(x.ms)}</td></tr>`)
+    .join("");
+  const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Rapor ${esc(month)} — Kidszona</title>
+<style>
+@page{size:A4;margin:16mm}body{font-family:system-ui,Segoe UI,sans-serif;color:#1D3557;margin:0}
+h1{font-size:24px;margin:0}h2{font-size:15px;margin:22px 0 8px}.muted{color:#5b6b80;font-size:12px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #FF8A3D;padding-bottom:10px}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}.kpi div{background:#F1F5FA;border-radius:10px;padding:10px}
+.kpi b{display:block;font-size:20px;margin-top:2px}table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3e9f1}th{font-size:11px;text-transform:uppercase;color:#5b6b80}
+.chips span{display:inline-block;border:1.5px solid #1D3557;border-radius:999px;padding:3px 10px;margin:0 6px 6px 0;font-size:12px;font-weight:600}
+.badge{display:inline-block;background:#FFD166;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:700}
+</style></head><body>
+<div class="head"><div><span class="badge">Sahabat Kidszona · Premium Tahunan</span><h1>Rapor Perkembangan</h1><div class="muted">${esc(month)}${family ? ` · Keluarga ${esc(family)}` : ""}</div></div><div class="muted">Dicetak ${new Date().toLocaleDateString("id-ID", { dateStyle: "long" })}</div></div>
+${
+  v.length === 0
+    ? `<p style="margin-top:24px">Belum ada riwayat bermain di perangkat ini pada ${esc(month)}.</p>`
+    : `<div class="kpi"><div>Waktu bermain<b>${dur(total)}</b></div><div>Hari aktif<b>${days}</b></div><div>Aktivitas dibuka<b>${v.length}</b></div><div>Diselesaikan<b>${v.filter((x) => x.done).length}</b></div></div>
+<h2>Keterampilan yang paling dilatih</h2><div class="chips">${top.map(([s, ms]) => `<span>${esc(s)} · ${dur(ms)}</span>`).join("")}</div>
+<h2>Per jenis aktivitas</h2><table><tr><th>Jenis</th><th>Dibuka</th><th>Selesai</th><th>Waktu</th></tr>${rows}</table>
+<h2>Paling sering dimainkan</h2><table>${fav.map(([t, n]) => `<tr><td>${esc(t)}</td><td>${n}×</td></tr>`).join("")}</table>`
+}
+<p class="muted" style="margin-top:28px">Data dari riwayat bermain di perangkat ini. Gunakan "Simpan sebagai PDF" pada dialog cetak.</p>
+<script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`;
+  const w = window.open("", "_blank");
+  if (!w) return false;
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  return true;
+}
+
+/** Laporan dari riwayat bermain di perangkat (Premium); rapor bulanan PDF untuk paket Tahunan */
+export function ActivityReport({
+  premium = false,
+  yearly = false,
+  childName,
+  onUpgrade,
+}: {
+  premium?: boolean;
+  yearly?: boolean;
+  childName?: string | null;
+  onUpgrade?: () => void;
+}) {
   const log = useActivityLog();
   const { confirm } = useConfirm();
   // Waktu acuan dibekukan saat panel dibuka agar render murni
   const [now] = useState(() => Date.now());
   const [pick, setPick] = useState<7 | 30>(7);
-  const span = premium ? pick : 7;
+  const span = pick;
 
   const r = useMemo(() => {
     const today = startOfDay(now);
@@ -92,6 +157,26 @@ export function ActivityReport({ premium = false, onUpgrade }: { premium?: boole
 
   const empty = log.length === 0;
 
+  if (!premium) {
+    return (
+      <Panel title="Laporan aktivitas anak" description="Pantau waktu bermain dan keterampilan yang dilatih anak.">
+        <div className="flex flex-col items-center gap-3 rounded-2xl bg-mist/60 p-6 text-center">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-navy text-buttercup">
+            <Lock size={20} />
+          </span>
+          <p className="max-w-sm text-sm text-muted">Laporan bermain 7 & 30 hari serta keterampilan yang paling dilatih tersedia di paket Premium.</p>
+          <Button size="sm" onClick={onUpgrade}>
+            <Crown size={15} /> Lihat paket Premium
+          </Button>
+        </div>
+      </Panel>
+    );
+  }
+
+  const thisMonth = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), 1);
+  const lastMonth = new Date(thisMonth.getFullYear(), thisMonth.getMonth() - 1, 1);
+  const monthName = (d: Date) => d.toLocaleDateString("id-ID", { month: "long" });
+
   return (
     <Panel
       title="Laporan aktivitas anak"
@@ -117,29 +202,19 @@ export function ActivityReport({ premium = false, onUpgrade }: { premium?: boole
         <div className="space-y-6">
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex gap-1 rounded-xl bg-mist p-1" role="group" aria-label="Rentang laporan">
-              {([7, 30] as const).map((d) => {
-                const lockedRange = d === 30 && !premium;
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-pressed={span === d}
-                    aria-label={lockedRange ? `${d} hari (Premium)` : `${d} hari`}
-                    disabled={lockedRange}
-                    onClick={() => setPick(d)}
-                    title={lockedRange ? "Khusus Premium" : undefined}
-                    className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-3 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${span === d ? "bg-white text-navy shadow-sm" : "text-muted hover:text-navy"}`}
-                  >
-                    {lockedRange && <Lock size={12} />} {d} hari
-                  </button>
-                );
-              })}
+              {([7, 30] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={span === d}
+                  aria-label={`${d} hari`}
+                  onClick={() => setPick(d)}
+                  className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-3 text-sm font-bold transition ${span === d ? "bg-white text-navy shadow-sm" : "text-muted hover:text-navy"}`}
+                >
+                  {d} hari
+                </button>
+              ))}
             </div>
-            {!premium && (
-              <button type="button" onClick={onUpgrade} className="cursor-pointer text-xs font-bold text-tangerine hover:underline">
-                Laporan 30 hari & keterampilan tersedia di Premium
-              </button>
-            )}
           </div>
 
           <div className="grid grid-cols-3 gap-3">
@@ -208,8 +283,7 @@ export function ActivityReport({ premium = false, onUpgrade }: { premium?: boole
             <p className="mb-2 flex items-center gap-1.5 text-sm font-bold">
               <Crown size={14} className="text-tangerine" /> Keterampilan yang paling dilatih
             </p>
-            {premium ? (
-              r.skills.length ? (
+            {r.skills.length ? (
                 <ul className="flex flex-wrap gap-2">
                   {r.skills.map(([s, ms], k) => (
                     <li key={s} className={`rounded-full border-2 px-3 py-1 text-sm font-bold ${k === 0 ? "border-navy bg-buttercup/40" : "border-line bg-white"}`}>
@@ -217,13 +291,8 @@ export function ActivityReport({ premium = false, onUpgrade }: { premium?: boole
                     </li>
                   ))}
                 </ul>
-              ) : (
-                <p className="text-sm text-muted">Belum ada data.</p>
-              )
             ) : (
-              <p className="flex items-center gap-2 rounded-2xl bg-mist/60 p-3 text-sm text-muted">
-                <Lock size={14} /> Lihat keterampilan yang paling sering dilatih anak dengan Premium.
-              </p>
+              <p className="text-sm text-muted">Belum ada data.</p>
             )}
           </div>
 
@@ -252,6 +321,28 @@ export function ActivityReport({ premium = false, onUpgrade }: { premium?: boole
           </div>
         </div>
       )}
+      {/* Rapor bulanan PDF (paket Tahunan) */}
+      <div className={`mt-6 rounded-2xl border p-4 ${yearly ? "border-tangerine/40 bg-gradient-to-br from-buttercup/20 to-white" : "border-dashed border-line"}`}>
+        <p className="flex items-center gap-1.5 text-sm font-bold">
+          <FileDown size={15} className="text-tangerine" /> Rapor perkembangan bulanan (PDF)
+        </p>
+        {yearly ? (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[thisMonth, lastMonth].map((m) => (
+              <Button key={m.getTime()} size="sm" variant="secondary" onClick={() => printRapor(log, m, childName)}>
+                Rapor {monthName(m)}
+              </Button>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+            <Lock size={13} /> Bonus paket Premium Tahunan.
+            <button type="button" onClick={onUpgrade} className="cursor-pointer font-bold text-tangerine hover:underline">
+              Lihat paket
+            </button>
+          </p>
+        )}
+      </div>
     </Panel>
   );
 }

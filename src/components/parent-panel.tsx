@@ -8,7 +8,7 @@ import { PLANS, TRIAL_DAYS } from "@/lib/plans";
 import { repo } from "@/lib/repo";
 import { useSettings, type Settings } from "@/lib/settings";
 import { useStars } from "@/lib/stars";
-import { isPremiumProfile, type AgeGroup } from "@/lib/types";
+import { isPremiumProfile, isYearlyProfile, type AgeGroup } from "@/lib/types";
 import { Avatar } from "./app-shell";
 import { ActivityReport } from "./activity-report";
 import { AccountPrivacy } from "./delete-account";
@@ -96,6 +96,7 @@ function ParentDashboard() {
   const [tab, setTab] = useState<Tab>(tabFromHash);
   if (!profile) return null;
   const premium = isPremiumProfile(profile);
+  const yearly = isYearlyProfile(profile);
   const pick = (t: Tab) => {
     setTab(t);
     history.replaceState(null, "", `#${t}`);
@@ -144,7 +145,7 @@ function ParentDashboard() {
             <Stat icon={<Timer size={18} />} label="Batas waktu layar" value={s.screenLimit ? `${s.screenLimit} mnt` : "—"} tone="#2EC4B6" />
           </div>
             <StarGoalPanel />
-            <ActivityReport premium={premium} onUpgrade={() => pick("langganan")} />
+            <ActivityReport premium={premium} yearly={yearly} childName={profile.full_name} onUpgrade={() => pick("langganan")} />
           </>
         )}
 
@@ -193,33 +194,34 @@ function ParentDashboard() {
           >
             {premium && profile.premium_until && (
               <p className="mb-4 text-sm">
-                {profile.created_at && Date.parse(profile.premium_until) - Date.parse(profile.created_at) <= (TRIAL_DAYS + 1) * 864e5 ? "Uji coba " : ""}Premium berlaku hingga <strong>{new Date(profile.premium_until).toLocaleDateString("id-ID", { dateStyle: "long" })}</strong>.
+                {profile.created_at && Date.parse(profile.premium_until) - Date.parse(profile.created_at) <= (TRIAL_DAYS + 1) * 864e5 ? "Uji coba " : ""}Premium {yearly ? "Tahunan " : ""}berlaku hingga <strong>{new Date(profile.premium_until).toLocaleDateString("id-ID", { dateStyle: "long" })}</strong>.
               </p>
             )}
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-4 lg:grid-cols-3">
               {PLANS.map((p) => {
-                const current = (p.id === "premium") === premium;
+                const current = p.id === "free" ? !premium : p.id === "yearly" ? yearly : premium && !yearly;
                 return (
-                  <div key={p.id} className={`rounded-2xl border p-5 ${p.id === "premium" ? "border-tangerine/50 bg-gradient-to-br from-tangerine/5 to-berry/5" : "border-line"}`}>
-                    <div className="flex items-center justify-between">
+                  <div key={p.id} className={`flex flex-col rounded-2xl border p-5 ${p.id === "yearly" ? "border-tangerine/60 bg-gradient-to-br from-tangerine/10 to-berry/5" : p.id === "monthly" ? "border-tangerine/30" : "border-line"}`}>
+                    <div className="flex items-start justify-between gap-2">
                       <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
-                        {p.id === "premium" && <Crown size={18} className="text-tangerine" />} {p.name}
+                        {p.id !== "free" && <Crown size={18} className="shrink-0 text-tangerine" />} {p.name}
                       </h3>
-                      {current && <Badge tone="success">Paket Anda</Badge>}
+                      {current ? <Badge tone="success" className="shrink-0 whitespace-nowrap">Paket Anda</Badge> : p.id === "yearly" && <Badge tone="premium" className="shrink-0 whitespace-nowrap">Paling hemat</Badge>}
                     </div>
                     <p className="mt-1">
                       <span className="font-display text-2xl font-semibold">{p.price}</span> <span className="text-sm text-muted">{p.period}</span>
                     </p>
-                    <ul className="mt-3 space-y-1.5 text-sm">
+                    {p.note && <p className="text-xs font-bold text-tangerine">{p.note}</p>}
+                    <ul className="mt-3 flex-1 space-y-1.5 text-sm">
                       {p.features.map((f) => (
                         <li key={f} className="flex gap-2">
                           <Check size={16} className="mt-0.5 shrink-0 text-mint" /> {f}
                         </li>
                       ))}
                     </ul>
-                    {p.id === "premium" && !premium && (
+                    {p.id !== "free" && !current && (!premium || p.id === "yearly") && (
                       <Button className="mt-4 w-full" disabled title="Pembayaran online segera tersedia">
-                        Upgrade ke Premium
+                        {p.id === "yearly" ? "Pilih Tahunan" : "Pilih Bulanan"}
                       </Button>
                     )}
                   </div>

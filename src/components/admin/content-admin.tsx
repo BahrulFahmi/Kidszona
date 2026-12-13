@@ -1,23 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Crown, Eye, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Crown, Eye, Gift, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useConfirm } from "@/lib/confirm";
 import { repo } from "@/lib/repo";
-import type { Activity } from "@/lib/types";
+import { weekStart, type Activity, type FreePick } from "@/lib/types";
 import { Badge, Button, Modal, Spinner, Thumb, inputCls } from "../ui";
 import { PageHeader } from "./admin-shell";
 import { formatDate, useAdminData } from "./admin-utils";
 import { ContentEditor } from "./content-editor";
 
 const loadContent = async () => {
-  const [activities, categories, subcategories, themes] = await Promise.all([
+  const [activities, categories, subcategories, themes, picks] = await Promise.all([
     repo.adminListActivities(),
     repo.listCategories(true),
     repo.listSubcategories(true),
     repo.listThemes(true),
+    repo.listFreePicks(),
   ]);
-  return { activities, categories, subcategories, themes, now: Date.now() };
+  return { activities, categories, subcategories, themes, picks, now: Date.now() };
 };
 
 // Buka di tab baru seperti yang dilihat anak. Konten terjadwal belum bisa dibuka anak.
@@ -62,9 +63,12 @@ export function ContentAdmin() {
   if (!data) return <Spinner />;
 
   const isLive = (a: Activity) => Date.parse(a.publish_at) <= data.now;
+  const thisWeek = weekStart(new Date(data.now));
+  const freeNow = data.picks.find((p) => p.week_start === thisWeek)?.activity_id;
+  const isFree = (a: Activity) => !!a.always_free || a.id === freeNow;
   const byOthers = data.activities
     .filter((a) => !stat || (stat === "live") === isLive(a))
-    .filter((a) => !plan || (plan === "premium") === a.is_premium)
+    .filter((a) => !plan || (plan === "free") === isFree(a))
     .filter((a) => !age || a.age_group === age)
     .filter((a) => !theme || (theme === "-" ? !a.theme_slug : a.theme_slug === theme))
     .filter((a) => a.title.toLowerCase().includes(q.trim().toLowerCase()));
@@ -109,6 +113,8 @@ export function ContentAdmin() {
           </Button>
         }
       />
+
+      <FreePicks activities={data.activities} picks={data.picks} now={data.now} onChange={reload} />
 
       <section className="surface mb-4 space-y-4 rounded-2xl p-4" aria-label="Filter konten">
         {/* Cari + ringkasan hasil */}
@@ -213,7 +219,7 @@ export function ContentAdmin() {
                 <Thumb src={a.thumbnail_url} className="h-16 w-16 shrink-0 rounded-xl border border-line bg-mist p-0.5 text-3xl" />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 font-bold leading-tight">
-                    <span className="truncate">{a.title}</span> {a.is_premium && <Crown size={14} className="shrink-0 text-tangerine" />}
+                    <span className="truncate">{a.title}</span> <AccessMark a={a} freeNow={freeNow} />
                   </p>
                   <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold">
                     <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: category?.color }} />
@@ -267,7 +273,7 @@ export function ContentAdmin() {
                       <Thumb src={a.thumbnail_url} className="h-11 w-11 shrink-0 rounded-lg border border-line bg-mist p-0.5 text-2xl" />
                       <div className="min-w-0">
                         <p className="flex items-center gap-1.5 truncate font-bold">
-                          {a.title} {a.is_premium && <Crown size={14} className="text-tangerine" />}
+                          {a.title} <AccessMark a={a} freeNow={freeNow} />
                         </p>
                       </div>
                     </div>
@@ -367,5 +373,82 @@ function Seg({ on, onClick, children }: { on: boolean; onClick: () => void; chil
     >
       {children}
     </button>
+  );
+}
+
+function AccessMark({ a, freeNow }: { a: Activity; freeNow?: string }) {
+  if (a.id === freeNow)
+    return (
+      <span title="Gratis pekan ini" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-mint/15 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-700">
+        <Gift size={11} /> Gratis pekan ini
+      </span>
+    );
+  if (a.always_free)
+    return (
+      <span title="Selalu gratis" className="shrink-0 rounded-full bg-mist px-1.5 py-0.5 text-[10px] font-extrabold text-muted">
+        Selalu gratis
+      </span>
+    );
+  return <Crown size={14} aria-label="Premium" className="shrink-0 text-tangerine" />;
+}
+
+const fmtWeek = (w: string) => {
+  const d = new Date(`${w}T00:00:00+07:00`);
+  const end = new Date(d.getTime() + 6 * 864e5);
+  const f = (x: Date) => x.toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
+  return `${f(d)} – ${f(end)}`;
+};
+
+/** Admin memilih 1 konten gratis untuk akun Gratis, per pekan (Senin–Minggu WIB) */
+function FreePicks({ activities, picks, now, onChange }: { activities: Activity[]; picks: FreePick[]; now: number; onChange: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const { notify } = useConfirm();
+  const weeks = [0, 1, 2].map((k) => weekStart(new Date(now + k * 7 * 864e5)));
+  const options = activities.filter((a) => !a.always_free).sort((a, b) => a.title.localeCompare(b.title));
+  const save = async (week: string, id: string) => {
+    setBusy(week);
+    try {
+      await repo.setFreePick(week, id || null);
+      onChange();
+    } catch (e) {
+      await notify("Gagal menyimpan konten gratis", e instanceof Error ? e.message : undefined);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section className="surface mb-4 rounded-2xl p-4" aria-label="Konten gratis pekanan">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="grid h-8 w-8 place-items-center rounded-lg bg-mint/15 text-emerald-700">
+          <Gift size={16} />
+        </span>
+        <div>
+          <p className="font-bold leading-tight">Konten gratis pekanan</p>
+          <p className="text-xs text-muted">Akun Gratis hanya bisa memainkan 1 konten ini per pekan (Senin–Minggu). Pekan lalu otomatis terkunci lagi.</p>
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {weeks.map((w, k) => {
+          const cur = picks.find((p) => p.week_start === w)?.activity_id ?? "";
+          return (
+            <label key={w} className={`block rounded-xl border p-3 ${k === 0 ? "border-mint bg-mint/5" : "border-line"}`}>
+              <span className="mb-1.5 flex items-center justify-between gap-2 text-xs font-extrabold uppercase tracking-wider text-muted">
+                {k === 0 ? "Pekan ini" : k === 1 ? "Pekan depan" : "2 pekan lagi"}
+                <span className="font-semibold normal-case tracking-normal">{fmtWeek(w)}</span>
+              </span>
+              <select value={cur} disabled={busy === w} onChange={(e) => save(w, e.target.value)} className={`${inputCls} h-10 w-full`} aria-label={`Konten gratis ${fmtWeek(w)}`}>
+                <option value="">— Belum dipilih —</option>
+                {options.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title}
+                  </option>
+                ))}
+              </select>
+              {k === 0 && !cur && <span className="mt-1.5 block text-xs font-semibold text-tangerine">Belum ada konten gratis pekan ini.</span>}
+            </label>
+          );
+        })}
+      </div>
+    </section>
   );
 }

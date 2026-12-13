@@ -75,7 +75,7 @@ export function AdminOverview() {
                   <p className="truncate text-sm font-bold">{a.title}</p>
                   <p className="text-xs text-muted">{data.categories.find((c) => c.slug === a.category)?.name ?? a.category}</p>
                 </div>
-                {a.is_premium && <Crown size={15} className="text-tangerine" />}
+                {!a.always_free && <Crown size={15} className="text-tangerine" />}
               </li>
             ))}
           </ul>

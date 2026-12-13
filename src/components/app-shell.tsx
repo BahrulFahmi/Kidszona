@@ -9,7 +9,7 @@ import { GuardedLink, useConfirm } from "@/lib/confirm";
 import { useStars } from "@/lib/stars";
 import { useSettings } from "@/lib/settings";
 import { play } from "@/lib/sound";
-import type { Profile } from "@/lib/types";
+import { isYearlyProfile, type Profile } from "@/lib/types";
 import { ScreenTimeGuard } from "./screen-time";
 import { Spinner } from "./ui";
 import { EngineIcon, type IconName } from "./engine-icon";
@@ -81,6 +81,15 @@ function TopBar({ profile }: { profile: Profile }) {
         <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#FFF1C7] px-3.5 font-display text-xl font-semibold" title="Bintang terkumpul">
           <span aria-hidden>⭐</span> {stars}
         </span>
+        {isYearlyProfile(profile) && (
+          <span
+            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#E9B949] bg-gradient-to-b from-[#FFF6D6] to-[#FFE08A] px-2.5 font-display text-[15px] font-semibold text-navy shadow-[0_2px_0_#C9962B]"
+            title="Lencana Sahabat Kidszona — Premium Tahunan"
+          >
+            <span aria-hidden className="text-xl">🏅</span>
+            <span className="hidden lg:inline">Sahabat Kidszona</span>
+          </span>
+        )}
         <GuardedLink href="/dunia/karyaku" className={`btn3d btn-white hidden h-11 items-center gap-2 rounded-2xl px-4 text-[15px] md:inline-flex ${pathname === "/dunia/karyaku" ? "!bg-[#E6F7F5]" : ""}`}>
           <span aria-hidden>🧺</span> Galeri Karya
         </GuardedLink>

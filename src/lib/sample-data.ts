@@ -45,7 +45,7 @@ const A = (a: Omit<Activity, "printable_pdf_url" | "subcategory_id"> & { printab
 });
 
 export const SAMPLE_ACTIVITIES: Activity[] = [
-  A({ id: "draw-blank", title: "Kanvas Bebas", category: "menggambar", theme_slug: null, age_group: "all", thumbnail_url: "/content/blank.svg", config: {}, is_premium: false, publish_at: "2026-11-01T00:00:00+07:00" }),
+  A({ id: "draw-blank", title: "Kanvas Bebas", category: "menggambar", theme_slug: null, age_group: "all", thumbnail_url: "/content/blank.svg", config: {}, is_premium: false, always_free: true, publish_at: "2026-11-01T00:00:00+07:00" }),
   A({ id: "draw-card", title: "Kartu Ucapan", category: "menggambar", theme_slug: null, age_group: "all", thumbnail_url: "/content/frame-card.svg", config: { template_url: "/content/frame-card.svg" }, is_premium: true, publish_at: "2026-11-01T00:00:00+07:00" }),
 
   A({ id: "dino-color", title: "T-Rex Ceria", category: "mewarnai", theme_slug: "pekan-01-dinosaurus", age_group: "3-5", thumbnail_url: "/content/dino.svg", config: { svg_url: "/content/dino.svg", default_palette: PALETTE }, is_premium: false, publish_at: "2026-11-28T06:00:00+07:00" }),
