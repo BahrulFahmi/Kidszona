@@ -1,9 +1,15 @@
 // Service worker ringan: offline dasar untuk halaman & aset yang sudah dibuka.
-const CACHE = "dmk-v1";
-const SHELL = ["/", "/gambar", "/content/dino.svg", "/content/fish.svg", "/content/rocket.svg"];
+const CACHE = "dmk-v2";
+const SHELL = ["/", "/masuk", "/content/dino.svg", "/content/fish.svg", "/content/rocket.svg"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // Satu aset gagal (mis. 404) tidak boleh menggagalkan pemasangan service worker.
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => undefined))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
