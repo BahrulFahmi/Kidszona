@@ -1303,24 +1303,21 @@ function SaveStatus({
   state: "idle" | "saving" | "saved";
   dirty: boolean;
 }) {
-  if (state === "saving")
-    return (
-      <p className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
-        <Loader2 size={11} className="animate-spin" /> Menyimpan…
-      </p>
-    );
-  if (state === "saved" && !dirty)
-    return (
-      <p className="inline-flex items-center gap-1 text-[11px] font-bold text-mint">
-        <CloudCheck size={12} /> Tersimpan di Karyaku
-      </p>
-    );
-  if (dirty)
-    return (
-      <p className="text-[11px] font-bold text-tangerine-600">Belum disimpan</p>
-    );
+  // Semua keadaan memakai baris yang sama tingginya (h-4) agar kepala studio
+  // dan kanvas tidak bergeser naik-turun saat status berganti.
+  const [icon, text, tone] =
+    state === "saving"
+      ? [<Loader2 key="i" size={11} className="animate-spin" />, "Menyimpan…", "text-muted"]
+      : state === "saved" && !dirty
+        ? [<CloudCheck key="i" size={12} />, "Tersimpan di Karyaku", "text-mint"]
+        : dirty
+          ? [null, "Belum disimpan", "text-tangerine-600"]
+          : [null, "Karya disimpan otomatis", "text-muted"];
   return (
-    <p className="text-[11px] font-bold text-muted">Karya disimpan otomatis</p>
+    <p className={`flex h-4 items-center gap-1 overflow-hidden whitespace-nowrap text-[11px] font-bold leading-4 ${tone}`} aria-live="polite">
+      {icon}
+      <span className="truncate">{text}</span>
+    </p>
   );
 }
 

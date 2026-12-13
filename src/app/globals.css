@@ -24,6 +24,14 @@ body {
   color: var(--color-navy);
 }
 
+/* Layar sentuh: geser boleh, cubit-zoom & ketuk-dua-kali-zoom halaman tidak.
+   Kanvas (touch-none) menangani pinch-zoom-nya sendiri. */
+html {
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 /* Latar krem hangat dengan awan lembut */
 body {
   background:

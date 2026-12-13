@@ -5,6 +5,7 @@ import { ConfirmProvider } from "@/lib/confirm";
 import { SettingsProvider } from "@/lib/settings";
 import { StarsProvider } from "@/lib/stars";
 import { SwRegister } from "@/components/sw-register";
+import { ZoomLock } from "@/components/zoom-lock";
 import "./globals.css";
 
 const nunito = Nunito({ variable: "--font-nunito", subsets: ["latin"] });
@@ -20,6 +21,10 @@ export const viewport: Viewport = {
   themeColor: "#FF8A3D",
   width: "device-width",
   initialScale: 1,
+  // HP & tablet: halaman tidak ikut membesar (termasuk zoom otomatis saat mengetik).
+  // Zoom hanya di kanvas mewarnai/menggambar, yang punya pinch-zoom sendiri.
+  maximumScale: 1,
+  userScalable: false,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -34,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </SettingsProvider>
         </AuthProvider>
         <SwRegister />
+        <ZoomLock />
       </body>
     </html>
   );
