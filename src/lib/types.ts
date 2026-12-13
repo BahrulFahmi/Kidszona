@@ -133,11 +133,11 @@ export interface ActivityCard {
   reference_url?: string | null;
   /** Selalu terbuka untuk akun Gratis (mis. Kanvas Bebas) */
   always_free?: boolean;
-  /** Konten gratis pilihan admin untuk pekan ini */
+  /** Konten gratis pilihan admin untuk pekan ini (1 per kategori) */
   free_week?: boolean;
 }
 
-/** Akun Gratis hanya bisa membuka konten gratis pekan ini dan konten "selalu gratis" */
+/** Akun Gratis hanya bisa membuka konten gratis pekan ini (1 per kategori) dan konten "selalu gratis" */
 export function isLockedCard(card: Pick<ActivityCard, "always_free" | "free_week">, premium: boolean): boolean {
   return !premium && !card.always_free && !card.free_week;
 }
@@ -152,6 +152,7 @@ export function weekStart(d = new Date()): string {
 
 export interface FreePick {
   week_start: string;
+  category: string;
   activity_id: string;
 }
 

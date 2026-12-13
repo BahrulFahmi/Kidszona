@@ -18,7 +18,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Apa bedanya paket Gratis dan Premium?",
-    a: "Paket Gratis membuka 1 konten pilihan setiap pekan dan Kanvas Bebas, lengkap dengan gerbang orang tua dan batas waktu layar. Premium Bulanan (Rp29.000/bulan) membuka semua konten, arsip tema, serta laporan bermain 7 & 30 hari. Premium Tahunan (Rp169.000/tahun) berisi fitur yang sama, hemat lebih dari 50%, harga terkunci selama perpanjangan, plus lencana & bingkai karya eksklusif untuk anak dan rapor perkembangan bulanan (PDF). Akun baru otomatis mendapat uji coba Premium 7 hari.",
+    a: "Paket Gratis membuka 1 konten pilihan di setiap kategori setiap pekan, plus Kanvas Bebas, lengkap dengan gerbang orang tua dan batas waktu layar. Premium Bulanan (Rp29.000/bulan) membuka semua konten, arsip tema, serta laporan bermain 7 & 30 hari. Premium Tahunan (Rp169.000/tahun) berisi fitur yang sama, hemat lebih dari 50%, harga terkunci selama perpanjangan, plus lencana & bingkai karya eksklusif untuk anak dan rapor perkembangan bulanan (PDF). Akun baru otomatis mendapat uji coba Premium 7 hari.",
   },
   {
     q: "Bagaimana cara membatasi waktu layar?",

@@ -53,9 +53,9 @@ export interface Repo {
   getActivity(id: string): Promise<Activity | null>;
 
   adminListActivities(): Promise<Activity[]>;
-  /** Konten gratis per pekan (dipilih admin) */
+  /** Konten gratis per pekan & kategori (dipilih admin) */
   listFreePicks(): Promise<FreePick[]>;
-  setFreePick(week: string, activityId: string | null): Promise<void>;
+  setFreePick(week: string, category: string, activityId: string | null): Promise<void>;
   saveActivity(a: ActivityInput): Promise<void>;
   deleteActivity(id: string): Promise<void>;
   saveCategory(c: CategoryRow, originalSlug?: string): Promise<void>;
@@ -252,13 +252,13 @@ const supabaseRepo: Repo = {
   },
 
   async listFreePicks() {
-    return check(await getSupabase().from("free_picks").select("week_start, activity_id").order("week_start", { ascending: false })) as FreePick[];
+    return check(await getSupabase().from("free_picks").select("week_start, category, activity_id").order("week_start", { ascending: false })) as FreePick[];
   },
 
-  async setFreePick(week, activityId) {
+  async setFreePick(week, category, activityId) {
     const db = getSupabase().from("free_picks");
-    if (activityId) check(await db.upsert({ week_start: week, activity_id: activityId }));
-    else check(await db.delete().eq("week_start", week));
+    if (activityId) check(await db.upsert({ week_start: week, category, activity_id: activityId }));
+    else check(await db.delete().eq("week_start", week).eq("category", category));
   },
 
   async adminListActivities() {
@@ -395,11 +395,14 @@ interface DemoDB {
   activities: Activity[];
   users: Profile[];
   session: string | null;
-  /** Senin (YYYY-MM-DD) → id konten gratis pekan itu */
-  freePicks?: Record<string, string>;
+  /** Senin (YYYY-MM-DD) → kategori → id konten gratis pekan itu */
+  freePicks?: Record<string, Record<string, string>>;
 }
 
 const DEMO_KEY = "dmk.demo.v2";
+/** Contoh konten gratis pekan ini di mode demo (1 per kategori) */
+const DEMO_FREE: Record<string, string> = { mewarnai: "space-color", menulis: "write-abc", cerita: "story-kelinci", mengenal: "kenal-buah" };
+const demoFreeNow = (db: DemoDB) => new Set(Object.values(db.freePicks?.[weekStart()] ?? {}));
 const demoListeners = new Set<() => void>();
 
 function demoLoad(): DemoDB {
@@ -414,8 +417,8 @@ function demoLoad(): DemoDB {
         db.activities.push(...EXTRA_ACTIVITIES);
         demoSave(db);
       }
-      if (!db.freePicks) {
-        db.freePicks = { [weekStart()]: "space-color" };
+      if (!db.freePicks || Object.values(db.freePicks).some((v) => typeof v === "string")) {
+        db.freePicks = { [weekStart()]: DEMO_FREE };
         const blank = db.activities.find((a) => a.id === "draw-blank");
         if (blank) blank.always_free = true;
         demoSave(db);
@@ -435,7 +438,7 @@ function demoLoad(): DemoDB {
       { id: "demo-parent", email: "orangtua@demo.local", full_name: "Bunda Demo", avatar_url: null, role: "parent", plan: "free", premium_until: null, created_at: "2026-11-02T00:00:00Z" },
     ],
     session: null,
-    freePicks: { [weekStart()]: "space-color" },
+    freePicks: { [weekStart()]: DEMO_FREE },
   };
   demoSave(db);
   return db;
@@ -541,6 +544,7 @@ const demoRepo: Repo = {
     const now = Date.now();
     const db = demoLoad();
     const cur = demoCurrentTheme(db);
+    const free = demoFreeNow(db);
     return db.activities
       .filter((a) => Date.parse(a.publish_at) <= now)
       .sort(byPublishDesc)
@@ -549,14 +553,14 @@ const demoRepo: Repo = {
         archived: !!theme_slug && theme_slug !== cur,
         reference_url: (config as { reference_url?: string }).reference_url || null,
         always_free: !!always_free,
-        free_week: db.freePicks?.[weekStart()] === id,
+        free_week: free.has(id),
       }));
   },
   async getActivity(id) {
     const db = demoLoad();
     const a = db.activities.find((x) => x.id === id);
     if (!a || Date.parse(a.publish_at) > Date.now()) return null;
-    const free_week = db.freePicks?.[weekStart()] === a.id;
+    const free_week = demoFreeNow(db).has(a.id);
     if (isLockedCard({ always_free: a.always_free, free_week }, isPremiumProfile(demoMe(db)))) return null;
     return a;
   },
@@ -564,15 +568,17 @@ const demoRepo: Repo = {
   async listFreePicks() {
     const db = demoLoad();
     return Object.entries(db.freePicks ?? {})
-      .map(([week_start, activity_id]) => ({ week_start, activity_id }))
+      .flatMap(([week_start, cats]) => Object.entries(cats).map(([category, activity_id]) => ({ week_start, category, activity_id })))
       .sort((a, b) => b.week_start.localeCompare(a.week_start));
   },
-  async setFreePick(week, activityId) {
+  async setFreePick(week, category, activityId) {
     demoMutate((db) => {
       demoRequireAdmin(db);
       const picks = { ...(db.freePicks ?? {}) };
-      if (activityId) picks[week] = activityId;
-      else delete picks[week];
+      const wk = { ...(picks[week] ?? {}) };
+      if (activityId) wk[category] = activityId;
+      else delete wk[category];
+      picks[week] = wk;
       db.freePicks = picks;
     });
   },

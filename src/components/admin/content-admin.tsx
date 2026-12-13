@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Crown, Eye, Gift, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useConfirm } from "@/lib/confirm";
 import { repo } from "@/lib/repo";
-import { weekStart, type Activity, type FreePick } from "@/lib/types";
+import { weekStart, type Activity, type CategoryRow, type FreePick } from "@/lib/types";
 import { Badge, Button, Modal, Spinner, Thumb, inputCls } from "../ui";
 import { PageHeader } from "./admin-shell";
 import { formatDate, useAdminData } from "./admin-utils";
@@ -64,8 +64,8 @@ export function ContentAdmin() {
 
   const isLive = (a: Activity) => Date.parse(a.publish_at) <= data.now;
   const thisWeek = weekStart(new Date(data.now));
-  const freeNow = data.picks.find((p) => p.week_start === thisWeek)?.activity_id;
-  const isFree = (a: Activity) => !!a.always_free || a.id === freeNow;
+  const freeNow = new Set(data.picks.filter((p) => p.week_start === thisWeek).map((p) => p.activity_id));
+  const isFree = (a: Activity) => !!a.always_free || freeNow.has(a.id);
   const byOthers = data.activities
     .filter((a) => !stat || (stat === "live") === isLive(a))
     .filter((a) => !plan || (plan === "free") === isFree(a))
@@ -114,7 +114,7 @@ export function ContentAdmin() {
         }
       />
 
-      <FreePicks activities={data.activities} picks={data.picks} now={data.now} onChange={reload} />
+      <FreePicks activities={data.activities} categories={data.categories} picks={data.picks} now={data.now} onChange={reload} />
 
       <section className="surface mb-4 space-y-4 rounded-2xl p-4" aria-label="Filter konten">
         {/* Cari + ringkasan hasil */}
@@ -376,8 +376,8 @@ function Seg({ on, onClick, children }: { on: boolean; onClick: () => void; chil
   );
 }
 
-function AccessMark({ a, freeNow }: { a: Activity; freeNow?: string }) {
-  if (a.id === freeNow)
+function AccessMark({ a, freeNow }: { a: Activity; freeNow: Set<string> }) {
+  if (freeNow.has(a.id))
     return (
       <span title="Gratis pekan ini" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-mint/15 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-700">
         <Gift size={11} /> Gratis pekan ini
@@ -399,16 +399,32 @@ const fmtWeek = (w: string) => {
   return `${f(d)} – ${f(end)}`;
 };
 
-/** Admin memilih 1 konten gratis untuk akun Gratis, per pekan (Senin–Minggu WIB) */
-function FreePicks({ activities, picks, now, onChange }: { activities: Activity[]; picks: FreePick[]; now: number; onChange: () => void }) {
+/** Admin memilih 1 konten gratis per kategori untuk akun Gratis, per pekan (Senin–Minggu WIB) */
+function FreePicks({
+  activities,
+  categories,
+  picks,
+  now,
+  onChange,
+}: {
+  activities: Activity[];
+  categories: CategoryRow[];
+  picks: FreePick[];
+  now: number;
+  onChange: () => void;
+}) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [k, setK] = useState(0);
   const { notify } = useConfirm();
-  const weeks = [0, 1, 2].map((k) => weekStart(new Date(now + k * 7 * 864e5)));
-  const options = activities.filter((a) => !a.always_free).sort((a, b) => a.title.localeCompare(b.title));
-  const save = async (week: string, id: string) => {
-    setBusy(week);
+  const weeks = [0, 1, 2].map((n) => weekStart(new Date(now + n * 7 * 864e5)));
+  const week = weeks[k];
+  const cats = categories.filter((c) => activities.some((a) => a.category === c.slug && !a.always_free));
+  const pickOf = (w: string, cat: string) => picks.find((p) => p.week_start === w && p.category === cat)?.activity_id ?? "";
+  const filled = (w: string) => cats.filter((c) => pickOf(w, c.slug)).length;
+  const save = async (cat: string, id: string) => {
+    setBusy(cat);
     try {
-      await repo.setFreePick(week, id || null);
+      await repo.setFreePick(week, cat, id || null);
       onChange();
     } catch (e) {
       await notify("Gagal menyimpan konten gratis", e instanceof Error ? e.message : undefined);
@@ -418,33 +434,53 @@ function FreePicks({ activities, picks, now, onChange }: { activities: Activity[
   };
   return (
     <section className="surface mb-4 rounded-2xl p-4" aria-label="Konten gratis pekanan">
-      <div className="mb-3 flex items-center gap-2">
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-mint/15 text-emerald-700">
-          <Gift size={16} />
-        </span>
-        <div>
-          <p className="font-bold leading-tight">Konten gratis pekanan</p>
-          <p className="text-xs text-muted">Akun Gratis hanya bisa memainkan 1 konten ini per pekan (Senin–Minggu). Pekan lalu otomatis terkunci lagi.</p>
+      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center gap-2">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-mint/15 text-emerald-700">
+            <Gift size={16} />
+          </span>
+          <div>
+            <p className="font-bold leading-tight">Konten gratis pekanan</p>
+            <p className="text-xs text-muted">Akun Gratis bisa memainkan 1 konten per kategori setiap pekan (Senin–Minggu). Pekan lalu otomatis terkunci lagi.</p>
+          </div>
+        </div>
+        <div role="tablist" aria-label="Pilih pekan" className="flex shrink-0 gap-1 rounded-xl bg-mist p-1">
+          {weeks.map((w, n) => (
+            <button
+              key={w}
+              type="button"
+              role="tab"
+              aria-selected={k === n}
+              onClick={() => setK(n)}
+              className={`flex cursor-pointer flex-col items-start rounded-lg px-3 py-1 text-left transition ${k === n ? "bg-white shadow-sm" : "hover:bg-white/60"}`}
+            >
+              <span className="text-[13px] font-bold">{n === 0 ? "Pekan ini" : n === 1 ? "Pekan depan" : "2 pekan lagi"}</span>
+              <span className="text-[11px] text-muted">
+                {fmtWeek(w)} · {filled(w)}/{cats.length}
+              </span>
+            </button>
+          ))}
         </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {weeks.map((w, k) => {
-          const cur = picks.find((p) => p.week_start === w)?.activity_id ?? "";
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {cats.map((c) => {
+          const cur = pickOf(week, c.slug);
           return (
-            <label key={w} className={`block rounded-xl border p-3 ${k === 0 ? "border-mint bg-mint/5" : "border-line"}`}>
-              <span className="mb-1.5 flex items-center justify-between gap-2 text-xs font-extrabold uppercase tracking-wider text-muted">
-                {k === 0 ? "Pekan ini" : k === 1 ? "Pekan depan" : "2 pekan lagi"}
-                <span className="font-semibold normal-case tracking-normal">{fmtWeek(w)}</span>
+            <label key={c.slug} className={`block rounded-xl border p-3 ${cur ? "border-mint bg-mint/5" : "border-line"}`}>
+              <span className="mb-1.5 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-muted">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} /> {c.name}
               </span>
-              <select value={cur} disabled={busy === w} onChange={(e) => save(w, e.target.value)} className={`${inputCls} h-10 w-full`} aria-label={`Konten gratis ${fmtWeek(w)}`}>
-                <option value="">— Belum dipilih —</option>
-                {options.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.title}
-                  </option>
-                ))}
+              <select value={cur} disabled={busy === c.slug} onChange={(e) => save(c.slug, e.target.value)} className={`${inputCls} h-10 w-full`} aria-label={`Konten gratis ${c.name}, ${fmtWeek(week)}`}>
+                <option value="">— Tidak ada —</option>
+                {activities
+                  .filter((a) => a.category === c.slug && !a.always_free)
+                  .sort((a, b) => a.title.localeCompare(b.title))
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.title}
+                    </option>
+                  ))}
               </select>
-              {k === 0 && !cur && <span className="mt-1.5 block text-xs font-semibold text-tangerine">Belum ada konten gratis pekan ini.</span>}
             </label>
           );
         })}

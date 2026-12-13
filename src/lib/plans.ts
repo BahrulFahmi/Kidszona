@@ -7,7 +7,7 @@ export const PLANS = [
     period: "selamanya",
     note: null,
     features: [
-      "1 konten gratis pilihan setiap pekan",
+      "1 konten gratis per kategori setiap pekan",
       "Kanvas gambar bebas",
       "Gerbang orang tua & batas waktu layar",
     ],

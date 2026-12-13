@@ -165,7 +165,7 @@ function Paywall({ title }: { title: string }) {
         </span>
         <h1 className="mt-4 font-display text-2xl font-semibold">{title} adalah konten Premium</h1>
         <p className="mt-2 text-sm text-muted">
-          Akun Gratis bisa memainkan 1 konten pilihan setiap pekan. Minta Ayah atau Bunda membuka paket Premium untuk memainkan semua konten.
+          Akun Gratis bisa memainkan 1 konten pilihan di setiap kategori setiap pekan. Minta Ayah atau Bunda membuka paket Premium untuk memainkan semua konten.
         </p>
         <div className="mt-6 flex justify-center gap-2">
           <ButtonLink href="/dunia" variant="secondary">
