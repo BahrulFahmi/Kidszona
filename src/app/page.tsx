@@ -6,8 +6,8 @@ import { ActivityShowcase } from "@/components/landing/activity-showcase";
 import { AppScreens } from "@/components/landing/app-screens";
 import { HeroDemo } from "@/components/landing/hero-demo";
 import { LandingHeader } from "@/components/landing/landing-header";
+import { Highlights } from "@/components/landing/highlights";
 import {
-  CountUp,
   LandingMotion,
   Marquee,
   Reveal,
@@ -148,35 +148,18 @@ export default function Landing() {
             <Marquee items={CHIPS} />
           </section>
 
-          {/* ───────── Angka ───────── */}
+          {/* ───────── Kelebihan ───────── */}
           <section className="mx-auto max-w-6xl px-5 py-14">
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {[
-                { v: <CountUp to={7} />, l: "jenis aktivitas", c: "#2EC4B6" },
-                { v: "0", l: "iklan, selamanya", c: "#FF5D8F" },
-                {
-                  v: <CountUp to={9} prefix="3–" />,
-                  l: "tahun, usia anak",
-                  c: "#FF8A3D",
-                },
-                {
-                  v: <CountUp to={3} suffix=" dtk" />,
-                  l: "gerbang orang tua",
-                  c: "#8338EC",
-                },
-              ].map((s, k) => (
-                <Reveal key={s.l} delay={k * 0.08}>
-                  <div className="chunk rounded-3xl p-5 text-center">
-                    <p
-                      className="font-display text-4xl font-semibold sm:text-5xl"
-                      style={{ color: s.c }}
-                    >
-                      {s.v}
-                    </p>
-                    <p className="mt-1 text-sm font-bold text-muted">{s.l}</p>
-                  </div>
-                </Reveal>
-              ))}
+            <Reveal>
+              <p className="font-display text-lg font-semibold text-berry">
+                Kenapa Kidszona
+              </p>
+              <h2 className="mt-1 max-w-2xl font-display text-3xl font-semibold sm:text-4xl">
+                Dirancang untuk anak, dikendalikan orang tua
+              </h2>
+            </Reveal>
+            <div className="mt-8">
+              <Highlights />
             </div>
           </section>
 
