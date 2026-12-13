@@ -5,7 +5,12 @@ export const PLANS = [
     name: "Gratis",
     price: "Rp0",
     period: "selamanya",
-    features: ["Kanvas gambar bebas", "Konten gratis tiap tema mingguan", "Panel orang tua dasar"],
+    features: [
+      "Konten gratis & tema pekan ini",
+      "Kanvas gambar bebas",
+      "Gerbang orang tua & batas waktu layar",
+      "Laporan bermain 7 hari",
+    ],
   },
   {
     id: "premium",
@@ -13,10 +18,13 @@ export const PLANS = [
     price: "Rp49.000",
     period: "per bulan",
     features: [
-      "Semua konten premium & arsip tema",
-      "Template gambar, kata & puzzle lanjutan",
-      "Pengatur waktu layar",
-      "Tanpa iklan, selamanya",
+      "Semua konten bertanda Premium",
+      "Arsip semua tema pekan sebelumnya",
+      "Laporan 30 hari & keterampilan yang dilatih",
+      "Akun baru: coba gratis 7 hari",
     ],
   },
 ] as const;
+
+/** Lama uji coba Premium untuk akun baru (harus sama dengan migrasi 0010) */
+export const TRIAL_DAYS = 7;

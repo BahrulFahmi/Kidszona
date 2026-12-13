@@ -127,6 +127,13 @@ export interface ActivityCard {
   thumbnail_url: string;
   is_premium: boolean;
   publish_at: string;
+  /** Konten tema pekan lalu (arsip tema) — khusus Premium */
+  archived?: boolean;
+}
+
+/** Kartu terkunci untuk pengguna ini: konten Premium atau arsip tema */
+export function isLockedCard(card: Pick<ActivityCard, "is_premium" | "archived">, premium: boolean): boolean {
+  return (card.is_premium || !!card.archived) && !premium;
 }
 
 export interface Activity extends ActivityCard {

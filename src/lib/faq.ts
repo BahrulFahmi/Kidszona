@@ -18,7 +18,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Apa bedanya paket Gratis dan Premium?",
-    a: "Paket Gratis membuka sebagian konten setiap tema. Premium membuka semua konten, termasuk arsip tema sebelumnya.",
+    a: "Paket Gratis membuka konten gratis dan tema pekan ini, lengkap dengan gerbang orang tua, batas waktu layar, dan laporan 7 hari. Premium membuka semua konten bertanda Premium, arsip tema pekan sebelumnya, serta laporan 30 hari. Akun baru otomatis mendapat uji coba Premium 7 hari.",
   },
   {
     q: "Bagaimana cara membatasi waktu layar?",

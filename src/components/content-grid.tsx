@@ -5,7 +5,7 @@ import { Lock, Play } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { isNew, useCatalog } from "@/lib/catalog";
 import { play } from "@/lib/sound";
-import { isPremiumProfile, type ActivityCard } from "@/lib/types";
+import { isLockedCard, isPremiumProfile, type ActivityCard } from "@/lib/types";
 import { CategoryIcon } from "./category-icon";
 import { Badge, Thumb } from "./ui";
 
@@ -26,7 +26,7 @@ export function ContentGrid({ cards, empty = "Belum ada konten di sini." }: { ca
       {cards.map((card) => {
         const cat = categories.find((c) => c.slug === card.category);
         const color = cat?.color ?? "#3A86FF";
-        const locked = card.is_premium && !premium;
+        const locked = isLockedCard(card, premium);
         return (
           <li key={card.id}>
             <Link
@@ -48,11 +48,18 @@ export function ContentGrid({ cards, empty = "Belum ada konten di sini." }: { ca
                   alt=""
                   className={`absolute inset-0 h-full w-full p-4 text-5xl drop-shadow-[0_6px_8px_rgba(29,53,87,.15)] transition-transform duration-300 group-hover:scale-[1.06] ${locked ? "opacity-55 grayscale-[30%]" : ""}`}
                 />
-                <div className="absolute left-2 top-2 flex gap-1">{isNew(card.publish_at, now) && <Badge tone="new" className="shadow-sm">Baru</Badge>}</div>
-                {card.is_premium && (
+                <div className="absolute left-2 top-2 flex gap-1">
+                  {isNew(card.publish_at, now) && <Badge tone="new" className="shadow-sm">Baru</Badge>}
+                  {card.archived && (
+                    <Badge tone="premium" className="shadow-sm">
+                      Arsip
+                    </Badge>
+                  )}
+                </div>
+                {(card.is_premium || card.archived) && (
                   <span
                     className={`absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full shadow-md ${locked ? "bg-navy text-buttercup" : "bg-buttercup text-navy"}`}
-                    title={locked ? "Premium — terkunci" : "Premium"}
+                    title={locked ? (card.archived ? "Arsip tema — khusus Premium" : "Premium — terkunci") : "Premium"}
                   >
                     {locked ? <Lock size={13} /> : "★"}
                   </span>

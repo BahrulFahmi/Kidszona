@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { BarChart3, Check, Crown, LogOut, Settings2, Shield, Star, Timer, Trophy, UserRound } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { GuardedLink, useConfirm } from "@/lib/confirm";
-import { PLANS } from "@/lib/plans";
+import { PLANS, TRIAL_DAYS } from "@/lib/plans";
 import { repo } from "@/lib/repo";
 import { useSettings, type Settings } from "@/lib/settings";
 import { useStars } from "@/lib/stars";
@@ -144,7 +144,7 @@ function ParentDashboard() {
             <Stat icon={<Timer size={18} />} label="Batas waktu layar" value={s.screenLimit ? `${s.screenLimit} mnt` : "—"} tone="#2EC4B6" />
           </div>
             <StarGoalPanel />
-            <ActivityReport />
+            <ActivityReport premium={premium} onUpgrade={() => pick("langganan")} />
           </>
         )}
 
@@ -193,7 +193,7 @@ function ParentDashboard() {
           >
             {premium && profile.premium_until && (
               <p className="mb-4 text-sm">
-                Premium berlaku hingga <strong>{new Date(profile.premium_until).toLocaleDateString("id-ID", { dateStyle: "long" })}</strong>.
+                {profile.created_at && Date.parse(profile.premium_until) - Date.parse(profile.created_at) <= (TRIAL_DAYS + 1) * 864e5 ? "Uji coba " : ""}Premium berlaku hingga <strong>{new Date(profile.premium_until).toLocaleDateString("id-ID", { dateStyle: "long" })}</strong>.
               </p>
             )}
             <div className="grid gap-4 md:grid-cols-2">

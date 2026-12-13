@@ -2,9 +2,11 @@
 
 import { LEGAL } from "./legal";
 import { optimizeUpload } from "./optimize";
+import { TRIAL_DAYS } from "./plans";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, getSupabase, supabaseConfigured } from "./supabase/client";
 import { EXTRA_ACTIVITIES, EXTRA_CATEGORIES, EXTRA_SUBCATEGORIES, SAMPLE_ACTIVITIES, SAMPLE_CATEGORIES, SAMPLE_SUBCATEGORIES, SAMPLE_THEMES } from "./sample-data";
 import {
+  isLockedCard,
   isPremiumProfile,
   type Activity,
   type ActivityCard,
@@ -424,6 +426,12 @@ function demoMe(db: DemoDB): Profile | null {
   return db.users.find((u) => u.id === db.session) ?? null;
 }
 
+/** Slug tema terbit paling baru (sama dengan current_theme_slug() di database) */
+function demoCurrentTheme(db: DemoDB): string | null {
+  const now = Date.now();
+  return [...db.themes].filter((t) => Date.parse(t.publish_at) <= now).sort(byPublishDesc)[0]?.slug ?? null;
+}
+
 function demoRequireAdmin(db: DemoDB) {
   if (demoMe(db)?.role !== "admin") throw new Error("Hanya admin.");
 }
@@ -432,7 +440,8 @@ function demoSignIn(email: string, name?: string) {
   demoMutate((db) => {
     let user = db.users.find((u) => u.email === email);
     if (!user) {
-      user = { id: `demo-${Date.now()}`, email, full_name: name ?? email.split("@")[0], avatar_url: null, role: "parent", plan: "free", premium_until: null, created_at: new Date().toISOString() };
+      // Akun baru: uji coba Premium (sama dengan handle_new_user di database)
+      user = { id: `demo-${Date.now()}`, email, full_name: name ?? email.split("@")[0], avatar_url: null, role: "parent", plan: "premium", premium_until: new Date(Date.now() + TRIAL_DAYS * 864e5).toISOString(), created_at: new Date().toISOString() };
       db.users.push(user);
     }
     db.session = user.id;
@@ -500,18 +509,22 @@ const demoRepo: Repo = {
   },
   async listCards() {
     const now = Date.now();
-    return demoLoad()
-      .activities.filter((a) => Date.parse(a.publish_at) <= now)
+    const db = demoLoad();
+    const cur = demoCurrentTheme(db);
+    return db.activities
+      .filter((a) => Date.parse(a.publish_at) <= now)
       .sort(byPublishDesc)
       .map(({ id, title, category, subcategory_id, theme_slug, age_group, thumbnail_url, is_premium, publish_at }) => ({
         id, title, category, subcategory_id: subcategory_id ?? null, theme_slug, age_group, thumbnail_url, is_premium, publish_at,
+        archived: !!theme_slug && theme_slug !== cur,
       }));
   },
   async getActivity(id) {
     const db = demoLoad();
     const a = db.activities.find((x) => x.id === id);
     if (!a || Date.parse(a.publish_at) > Date.now()) return null;
-    if (a.is_premium && !isPremiumProfile(demoMe(db))) return null;
+    const archived = !!a.theme_slug && a.theme_slug !== demoCurrentTheme(db);
+    if (isLockedCard({ is_premium: a.is_premium, archived }, isPremiumProfile(demoMe(db)))) return null;
     return a;
   },
 
