@@ -33,6 +33,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { useLeaveGuard } from "@/lib/confirm";
 import { deleteDraft, getDraft, saveDraft } from "@/lib/drafts";
+import { judgePaint, measurePaint, type PaintProgress } from "@/lib/paint-progress";
 import { canvasToPdf, downscale, printImage, rasterize, useImageUrl } from "@/lib/media";
 import {
   idleScribble,
@@ -329,7 +330,34 @@ export function PaintStudio({
     persistRef.current = persist;
   }, [persist]);
 
+  /* ───── Kemajuan karya → tombol Selesai & bintang ───── */
+  const strokes = useRef(0);
+  const [prog, setProg] = useState<PaintProgress>(() => judgePaint({ ratio: 0, colors: 0 }, mode, 0));
+  const measureTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [nudge, setNudge] = useState(false);
+  const scheduleMeasure = useCallback(() => {
+    if (measureTimer.current) clearTimeout(measureTimer.current);
+    measureTimer.current = setTimeout(() => {
+      const c = paintRef.current;
+      if (!c) return;
+      try {
+        setProg(judgePaint(measurePaint(c, wallMask.current, mode), mode, strokes.current));
+      } catch {
+        // Kanvas tidak bisa dibaca: jangan menghalangi anak menyelesaikan
+        setProg({ ratio: 1, colors: 3, stars: 1, ready: true, toward: 1 });
+      }
+    }, 250);
+  }, [mode]);
+  useEffect(
+    () => () => {
+      if (measureTimer.current) clearTimeout(measureTimer.current);
+    },
+    [],
+  );
+
   const markDirty = () => {
+    strokes.current += 1;
+    scheduleMeasure();
     setDirty(true);
     setWorked(true);
     setSaveState("idle");
@@ -356,11 +384,13 @@ export function PaintStudio({
         const bmp = await createImageBitmap(d.paint);
         pctx()?.drawImage(bmp, 0, 0);
         bmp.close();
+        strokes.current = Math.max(strokes.current, 3);
+        scheduleMeasure();
         setRestored(true);
         setSaveState("saved");
       })
       .catch(() => undefined);
-  }, [status, userId, activityId, size]);
+  }, [status, userId, activityId, size, scheduleMeasure]);
 
   // Pemberitahuan "Melanjutkan karyamu" hilang sendiri setelah 5 detik
   useEffect(() => {
@@ -378,6 +408,8 @@ export function PaintStudio({
     setDirty(false);
     setWorked(false);
     setSaveState("idle");
+    strokes.current = 0;
+    scheduleMeasure();
     await deleteDraft(userId, activityId).catch(() => undefined);
     play("oops");
   };
@@ -847,6 +879,14 @@ export function PaintStudio({
   };
 
   const finish = async () => {
+    if (!prog.ready) {
+      // Belum cukup: ajak lanjut, tanpa kata "salah"
+      play("oops");
+      speak(mode === "coloring" ? "Ayo warnai lagi!" : "Ayo gambar lagi!");
+      setNudge(true);
+      setTimeout(() => setNudge(false), 2600);
+      return;
+    }
     await persist(true).catch(() => undefined);
     setWorked(false);
     setDone(true);
@@ -940,13 +980,27 @@ export function PaintStudio({
             </>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => void finish()}
-          className="btn3d inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-2xl bg-mint px-4 text-[17px] text-white"
-        >
-          <Check size={19} strokeWidth={3} /> <span className="hidden min-[380px]:inline">Selesai</span>
-        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => void finish()}
+            aria-label={`Selesai, ${Math.round(prog.ratio * 100)}% ${mode === "coloring" ? "terwarnai" : "tercoret"}${prog.ready ? `, ${prog.stars} bintang` : ", belum cukup"}`}
+            className={`btn3d inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-2xl px-3 text-[17px] transition-colors ${prog.ready ? "bg-mint text-white" : "bg-white text-navy/70"}`}
+          >
+            <ProgressRing value={prog.toward} ready={prog.ready} />
+            <span className="hidden min-[380px]:inline">Selesai</span>
+            {prog.ready && (
+              <span className="text-[13px] leading-none tracking-tighter text-buttercup" aria-hidden>
+                {"★".repeat(prog.stars)}
+              </span>
+            )}
+          </button>
+          {nudge && (
+            <p role="status" className="chunk absolute right-0 top-full z-40 mt-2 w-56 rounded-2xl bg-white px-3 py-2 text-sm font-bold text-navy">
+              {mode === "coloring" ? "Ayo warnai lagi! 🖍️ Isi lebih banyak bagian gambar dulu." : "Ayo gambar lagi! ✏️ Tambah beberapa goresan dulu."}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:px-5 lg:flex-row">
@@ -1289,6 +1343,7 @@ export function PaintStudio({
 
       <Celebration
         open={done}
+        stars={Math.max(1, prog.stars)}
         message={mode === "coloring" ? "Warnanya cantik!" : "Karyamu keren!"}
         onAgain={() => setDone(false)}
       />
@@ -1544,5 +1599,30 @@ function IconBtn({
     >
       <Icon size={18} />
     </button>
+  );
+}
+
+/** Cincin kemajuan di tombol Selesai: penuh = bintang 3 */
+function ProgressRing({ value, ready }: { value: number; ready: boolean }) {
+  const r = 9;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative grid h-6 w-6 place-items-center" aria-hidden>
+      <svg viewBox="0 0 24 24" className="absolute inset-0 -rotate-90">
+        <circle cx="12" cy="12" r={r} fill="none" strokeWidth="3" className={ready ? "stroke-white/35" : "stroke-navy/15"} />
+        <circle
+          cx="12"
+          cy="12"
+          r={r}
+          fill="none"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - Math.max(0.04, value))}
+          className={`transition-[stroke-dashoffset] duration-500 ${ready ? "stroke-white" : "stroke-tangerine"}`}
+        />
+      </svg>
+      {ready && <Check size={12} strokeWidth={4} />}
+    </span>
   );
 }
