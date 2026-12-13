@@ -77,6 +77,7 @@ const STEPS = [
 
 const btnBig =
   "btn3d inline-flex h-14 items-center justify-center gap-2 rounded-2xl px-7 text-lg";
+const heroBtn = "w-full sm:w-auto";
 
 export default function Landing() {
   return (
@@ -87,7 +88,7 @@ export default function Landing() {
 
         <main className="flex-1 overflow-x-clip">
           {/* ───────── Hero ───────── */}
-          <section className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-8 md:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:pb-24">
+          <section className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pb-12 pt-6 sm:pb-16 md:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:pb-24">
             <span
               className="absolute -left-24 top-0 -z-10 h-80 w-80 rounded-full bg-tangerine/20 blur-3xl"
               aria-hidden
@@ -112,14 +113,14 @@ export default function Landing() {
                 mengenal, puzzle, dan game memori dalam satu tempat. Tanpa
                 iklan, dengan kontrol penuh di tangan orang tua.
               </p>
-              <div className="mt-8 flex flex-wrap gap-3">
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Link
                   href="/masuk?mode=daftar"
-                  className={`${btnBig} btn-orange`}
+                  className={`${btnBig} ${heroBtn} btn-orange`}
                 >
                   Coba gratis sekarang
                 </Link>
-                <a href="#aktivitas" className={`${btnBig} btn-white`}>
+                <a href="#aktivitas" className={`${btnBig} ${heroBtn} btn-white`}>
                   Lihat aktivitasnya
                 </a>
               </div>
@@ -149,7 +150,7 @@ export default function Landing() {
           </section>
 
           {/* ───────── Kelebihan ───────── */}
-          <section className="mx-auto max-w-6xl px-5 py-14">
+          <section className="mx-auto max-w-6xl px-5 py-10 sm:py-14">
             <Reveal>
               <p className="font-display text-lg font-semibold text-berry">
                 Kenapa Kidszona
@@ -166,7 +167,7 @@ export default function Landing() {
           {/* ───────── Aktivitas ───────── */}
           <section
             id="aktivitas"
-            className="mx-auto max-w-6xl scroll-mt-20 px-5 py-12"
+            className="mx-auto max-w-6xl scroll-mt-20 px-5 py-8 sm:py-12"
           >
             <Reveal>
               <p className="font-display text-lg font-semibold text-tangerine">
@@ -189,7 +190,7 @@ export default function Landing() {
           <AppScreens />
 
           {/* ───────── Aman ───────── */}
-          <section className="mx-auto max-w-6xl px-5 py-16">
+          <section className="mx-auto max-w-6xl px-5 py-10 sm:py-16">
             <Reveal>
               <h2 className="text-center font-display text-3xl font-semibold sm:text-4xl">
                 Aman sejak dirancang
@@ -252,7 +253,7 @@ export default function Landing() {
           {/* ───────── Orang tua ───────── */}
           <section
             id="orang-tua"
-            className="scroll-mt-20 bg-gradient-to-b from-white/0 via-white/70 to-white/0 py-16"
+            className="scroll-mt-20 bg-gradient-to-b from-white/0 via-white/70 to-white/0 py-10 sm:py-16"
           >
             <div className="mx-auto max-w-6xl px-5">
               <Reveal>
@@ -273,13 +274,13 @@ export default function Landing() {
           <Testimonials />
 
           {/* ───────── Langkah ───────── */}
-          <section className="mx-auto max-w-5xl px-5 py-16">
+          <section className="mx-auto max-w-5xl px-5 py-10 sm:py-16">
             <Reveal>
               <h2 className="text-center font-display text-3xl font-semibold sm:text-4xl">
                 Mulai dalam 3 langkah
               </h2>
             </Reveal>
-            <ol className="relative mt-12 grid gap-8 md:grid-cols-3 md:gap-5">
+            <ol className="relative mt-8 grid gap-8 sm:mt-12 md:grid-cols-3 md:gap-5">
               <span
                 className="absolute left-[16%] right-[16%] top-9 hidden border-t-[3px] border-dashed border-navy/25 md:block"
                 aria-hidden
@@ -309,7 +310,7 @@ export default function Landing() {
           {/* ───────── Harga ───────── */}
           <section
             id="harga"
-            className="mx-auto max-w-4xl scroll-mt-20 px-5 py-16"
+            className="mx-auto max-w-4xl scroll-mt-20 px-5 py-10 sm:py-16"
           >
             <Reveal>
               <h2 className="text-center font-display text-3xl font-semibold sm:text-4xl">
@@ -386,7 +387,7 @@ export default function Landing() {
           {/* ───────── FAQ ───────── */}
           <section
             id="faq"
-            className="mx-auto max-w-3xl scroll-mt-20 px-5 py-12"
+            className="mx-auto max-w-3xl scroll-mt-20 px-5 py-8 sm:py-12"
           >
             <Reveal>
               <h2 className="text-center font-display text-3xl font-semibold sm:text-4xl">

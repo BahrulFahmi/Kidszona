@@ -14,7 +14,7 @@ const SCREENS = [
 
 export function AppScreens() {
   return (
-    <section className="overflow-x-clip py-16">
+    <section className="overflow-x-clip py-10 sm:py-16">
       <div className="mx-auto max-w-6xl px-5">
         <Reveal>
           <p className="font-display text-lg font-semibold text-tangerine">Lihat langsung</p>

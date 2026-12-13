@@ -19,11 +19,11 @@ export function HelpButton({ floating = false, className = "" }: { floating?: bo
         onClick={() => setOpen(true)}
         className={
           floating
-            ? `fixed bottom-5 right-5 z-40 inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-navy px-5 font-bold text-white shadow-[0_12px_28px_-10px_rgba(29,53,87,.8)] transition hover:-translate-y-0.5 ${className}`
+            ? `fixed bottom-4 right-4 z-40 inline-flex h-12 w-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-navy font-bold sm:bottom-5 sm:right-5 sm:w-auto sm:px-5 text-white shadow-[0_12px_28px_-10px_rgba(29,53,87,.8)] transition hover:-translate-y-0.5 ${className}`
             : `inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-bold hover:bg-mist ${className}`
         }
       >
-        <HelpCircle size={floating ? 20 : 16} /> Bantuan
+        <HelpCircle size={floating ? 22 : 16} /> <span className={floating ? "sr-only sm:not-sr-only" : ""}>Bantuan</span>
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Bantuan" width="max-w-xl">
         <div className="space-y-4">

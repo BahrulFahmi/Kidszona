@@ -69,7 +69,7 @@ export function ActivityShowcase() {
 
   return (
     <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div role="tablist" aria-label="Jenis aktivitas" className="flex flex-wrap gap-2 lg:flex-col">
+      <div role="tablist" aria-label="Jenis aktivitas" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:flex-col">
         {ITEMS.map((x, k) => {
           const on = k === i;
           return (
@@ -82,14 +82,14 @@ export function ActivityShowcase() {
                 setI(k);
                 setAuto(false);
               }}
-              className={`group relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border-[2.5px] px-3 py-2 text-left transition lg:px-4 lg:py-3 ${
-                on ? "border-navy bg-white shadow-[0_4px_0_var(--color-navy)]" : "border-transparent bg-white/60 hover:bg-white"
+              className={`group relative flex min-w-0 cursor-pointer items-center gap-2 overflow-hidden rounded-2xl border-[2.5px] px-2 py-2 text-left last:odd:col-span-2 sm:gap-3 sm:px-3 transition lg:px-4 lg:py-3 ${
+                on ? "border-navy bg-white shadow-[0_4px_0_var(--color-navy)]" : "border-navy/25 bg-white/70 hover:border-navy/60 hover:bg-white"
               }`}
             >
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${x.color} 20%, white)` }}>
-                <EngineIcon name={x.engine} size={34} />
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl sm:h-11 sm:w-11" style={{ background: `color-mix(in srgb, ${x.color} 20%, white)` }}>
+                <EngineIcon name={x.engine} size={30} />
               </span>
-              <span className="font-display text-lg font-semibold">{x.title}</span>
+              <span className="truncate font-display text-base font-semibold sm:text-lg">{x.title}</span>
               {on && auto && (
                 <motion.span
                   key={`bar-${i}`}
