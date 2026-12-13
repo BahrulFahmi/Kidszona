@@ -110,14 +110,29 @@ export function ContentAdmin() {
         }
       />
 
-      <div className="mb-4 space-y-3">
-        {/* Baris 1: cari + kategori berjejer (geser ke samping di layar sempit) */}
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-          <div className="relative w-full shrink-0 lg:w-64">
+      <section className="surface mb-4 space-y-4 rounded-2xl p-4" aria-label="Filter konten">
+        {/* Cari + ringkasan hasil */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
             <Search size={16} className="absolute left-3 top-3 text-muted" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari judul…" className={`${inputCls} pl-9`} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari judul konten…" className={`${inputCls} pl-9`} />
           </div>
-          <ChipRow label="Kategori">
+          <div className="flex items-center justify-between gap-3 sm:justify-end">
+            <span className="whitespace-nowrap text-sm font-bold">
+              {rows.length} <span className="font-semibold text-muted">dari {data.activities.length} konten</span>
+            </span>
+            {active > 0 && (
+              <button type="button" onClick={resetFilters} className="inline-flex h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-3 text-sm font-bold text-tangerine hover:bg-tangerine/10">
+                <X size={14} /> Hapus filter ({active})
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Kategori: chip berjejer, turun ke baris berikutnya bila penuh */}
+        <div>
+          <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-muted">Kategori</p>
+          <div role="group" aria-label="Kategori" className="flex flex-wrap gap-2">
             <Chip on={!cat} onClick={() => setCat("")} count={byOthers.length}>
               Semua
             </Chip>
@@ -126,11 +141,11 @@ export function ContentAdmin() {
                 {c.name}
               </Chip>
             ))}
-          </ChipRow>
+          </div>
         </div>
 
-        {/* Baris 2: status, paket, usia, tema */}
-        <ChipRow label="Filter lain">
+        {/* Filter lain: kolom sejajar */}
+        <div className="grid gap-4 border-t border-line pt-4 sm:grid-cols-2 xl:grid-cols-4">
           <Group label="Status">
             {(
               [
@@ -153,7 +168,8 @@ export function ContentAdmin() {
               ] as const
             ).map(([v, l]) => (
               <Seg key={v} on={plan === v} onClick={() => setPlan(v)}>
-                {v === "premium" && <Crown size={12} className="text-tangerine" />} {l}
+                {v === "premium" && <Crown size={12} className="shrink-0 text-tangerine" />}
+                {l}
               </Seg>
             ))}
           </Group>
@@ -163,7 +179,7 @@ export function ContentAdmin() {
                 ["", "Semua"],
                 ["3-5", "3–5"],
                 ["6-9", "6–9"],
-                ["all", "Semua usia"],
+                ["all", "Umum"],
               ] as const
             ).map(([v, l]) => (
               <Seg key={v} on={age === v} onClick={() => setAge(v)}>
@@ -171,9 +187,9 @@ export function ContentAdmin() {
               </Seg>
             ))}
           </Group>
-          <label className="flex shrink-0 items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-muted">
-            Tema
-            <select value={theme} onChange={(e) => setTheme(e.target.value)} className={`${inputCls} h-9 w-auto py-0 text-sm normal-case tracking-normal`}>
+          <label className="block min-w-0">
+            <span className="mb-2 block text-xs font-extrabold uppercase tracking-wider text-muted">Tema</span>
+            <select value={theme} onChange={(e) => setTheme(e.target.value)} className={`${inputCls} h-10 w-full`}>
               <option value="">Semua tema</option>
               <option value="-">Tanpa tema</option>
               {data.themes.map((t) => (
@@ -183,17 +199,8 @@ export function ContentAdmin() {
               ))}
             </select>
           </label>
-        </ChipRow>
-
-        <div className="flex items-center gap-3 text-sm">
-          <span className="font-bold">{rows.length} konten</span>
-          {active > 0 && (
-            <button type="button" onClick={resetFilters} className="inline-flex cursor-pointer items-center gap-1 font-bold text-tangerine hover:underline">
-              <X size={14} /> Hapus filter ({active})
-            </button>
-          )}
         </div>
-      </div>
+      </section>
 
       <ul className="grid gap-3 md:hidden">
         {rows.map((a) => {
@@ -324,37 +331,28 @@ export function ContentAdmin() {
   );
 }
 
-/** Baris filter berjejer ke samping; di layar sempit bisa digeser */
-function ChipRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div role="group" aria-label={label} className="-mx-4 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:thin] sm:mx-0 sm:px-0">
-      {children}
-    </div>
-  );
-}
-
 function Chip({ on, onClick, count, dot, children }: { on: boolean; onClick: () => void; count: number; dot?: string; children: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border-2 px-3 text-sm font-bold transition ${
-        on ? "border-navy bg-navy text-white" : "border-line bg-white text-navy hover:border-navy/40"
+      className={`inline-flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-sm font-bold transition ${
+        on ? "border-navy bg-navy text-white shadow-sm" : "border-line bg-white text-navy hover:border-navy/40 hover:bg-mist/50"
       }`}
     >
-      {dot && <span className="h-2.5 w-2.5 rounded-full" style={{ background: dot }} />}
+      {dot && <span className="h-2.5 w-2.5 rounded-full ring-2 ring-white/70" style={{ background: dot }} />}
       {children}
-      <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${on ? "bg-white/20" : "bg-mist text-muted"}`}>{count}</span>
+      <span className={`min-w-5 rounded-full px-1.5 text-center text-[11px] tabular-nums ${on ? "bg-white/20 text-white" : "bg-mist text-muted"}`}>{count}</span>
     </button>
   );
 }
 
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex shrink-0 items-center gap-2 pr-3">
-      <span className="text-xs font-extrabold uppercase tracking-wider text-muted">{label}</span>
-      <div className="inline-flex gap-0.5 rounded-xl bg-mist p-1">{children}</div>
+    <div role="group" aria-label={label} className="min-w-0">
+      <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-muted">{label}</p>
+      <div className="flex h-10 gap-1 rounded-xl bg-mist p-1">{children}</div>
     </div>
   );
 }
@@ -365,7 +363,7 @@ function Seg({ on, onClick, children }: { on: boolean; onClick: () => void; chil
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`inline-flex h-7 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-bold transition ${on ? "bg-white text-navy shadow-sm" : "text-muted hover:text-navy"}`}
+      className={`inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-[13px] font-bold transition ${on ? "bg-white text-navy shadow-sm" : "text-muted hover:text-navy"}`}
     >
       {children}
     </button>
