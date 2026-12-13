@@ -59,12 +59,17 @@ const ITEMS = [
 /** Pilihan aktivitas + pratinjau beranimasi; berganti otomatis sampai pengunjung memilih */
 export function ActivityShowcase() {
   const [i, setI] = useState(0);
-  const [auto, setAuto] = useState(true);
+  // Selalu berganti otomatis; memilih aktivitas hanya memulai hitungan dari situ.
+  // Setelah dipilih manual, tampil sedikit lebih lama agar sempat dibaca.
+  const [held, setHeld] = useState(false);
+  const wait = held ? 7000 : 3800;
   useEffect(() => {
-    if (!auto) return;
-    const t = setInterval(() => setI((n) => (n + 1) % ITEMS.length), 3800);
-    return () => clearInterval(t);
-  }, [auto]);
+    const t = setTimeout(() => {
+      setHeld(false);
+      setI((n) => (n + 1) % ITEMS.length);
+    }, wait);
+    return () => clearTimeout(t);
+  }, [i, wait]);
   const it = ITEMS[i];
 
   return (
@@ -80,7 +85,7 @@ export function ActivityShowcase() {
               aria-selected={on}
               onClick={() => {
                 setI(k);
-                setAuto(false);
+                setHeld(true);
               }}
               className={`group relative flex min-w-0 cursor-pointer items-center gap-2 overflow-hidden rounded-2xl border-[2.5px] px-2 py-2 text-left last:odd:col-span-2 sm:gap-3 sm:px-3 transition lg:px-4 lg:py-3 ${
                 on ? "border-navy bg-white shadow-[0_4px_0_var(--color-navy)]" : "border-navy/25 bg-white/70 hover:border-navy/60 hover:bg-white"
@@ -90,14 +95,14 @@ export function ActivityShowcase() {
                 <EngineIcon name={x.engine} size={30} />
               </span>
               <span className="truncate font-display text-base font-semibold sm:text-lg">{x.title}</span>
-              {on && auto && (
+              {on && (
                 <motion.span
-                  key={`bar-${i}`}
+                  key={`bar-${i}-${wait}`}
                   className="absolute bottom-0 left-0 h-1 rounded-full"
                   style={{ background: x.color }}
                   initial={{ width: "0%" }}
                   animate={{ width: "100%" }}
-                  transition={{ duration: 3.8, ease: "linear" }}
+                  transition={{ duration: wait / 1000, ease: "linear" }}
                 />
               )}
             </button>

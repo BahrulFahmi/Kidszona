@@ -23,28 +23,28 @@ export function AppScreens() {
         </Reveal>
       </div>
 
-      <ul className="mx-auto mt-10 flex max-w-6xl snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-6 [scrollbar-width:none] lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible">
+      <ul className="mx-auto mt-8 grid max-w-6xl grid-cols-2 gap-x-4 gap-y-8 px-6 pb-4 sm:mt-10 sm:gap-6 md:grid-cols-4">
         {SCREENS.map((s, k) => (
-          <Reveal as="li" key={s.src} delay={k * 0.1} className="w-[62%] shrink-0 snap-center min-[480px]:w-[44%] sm:w-[34%] lg:w-auto">
+          <Reveal as="li" key={s.src} delay={k * 0.1} className="min-w-0">
             <figure className="group">
               <div
-                className="rounded-[34px] border-[3px] border-navy bg-navy p-1.5 shadow-[0_8px_0_#d6dfeb] transition duration-300 group-hover:rotate-0 group-hover:-translate-y-1"
+                className="rounded-[24px] border-[3px] border-navy bg-navy p-1 shadow-[0_6px_0_#d6dfeb] sm:rounded-[34px] sm:p-1.5 sm:shadow-[0_8px_0_#d6dfeb] transition duration-300 group-hover:rotate-0 group-hover:-translate-y-1"
                 style={{ rotate: `${s.tilt}deg` }}
               >
-                <div className="relative overflow-hidden rounded-[27px] bg-white">
+                <div className="relative overflow-hidden rounded-[19px] bg-white sm:rounded-[27px]">
                   <Image
                     src={s.src}
                     alt={`Tangkapan layar: ${s.title}`}
                     width={780}
                     height={1688}
-                    sizes="(min-width: 1024px) 260px, (min-width: 640px) 34vw, 62vw"
+                    sizes="(min-width: 1024px) 260px, (min-width: 768px) 24vw, 46vw"
                     className="aspect-[390/760] w-full object-cover object-top"
                   />
                 </div>
               </div>
-              <figcaption className="mt-5 text-center">
-                <p className="font-display text-lg font-semibold">{s.title}</p>
-                <p className="text-sm text-muted">{s.note}</p>
+              <figcaption className="mt-4 text-center sm:mt-5">
+                <p className="font-display text-base font-semibold sm:text-lg">{s.title}</p>
+                <p className="text-xs text-muted sm:text-sm">{s.note}</p>
               </figcaption>
             </figure>
           </Reveal>
