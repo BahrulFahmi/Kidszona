@@ -70,6 +70,7 @@ export interface Repo {
   syncStars(earned: Record<string, number>, legacy?: number): Promise<StarProgress>;
   setStarGoal(target: number | null, reward: string): Promise<StarProgress>;
   resetStars(): Promise<StarProgress>;
+  markStarted(key: string): Promise<StarProgress>;
   listUsers(): Promise<Profile[]>;
   updateUser(id: string, patch: UserPatch): Promise<void>;
 }
@@ -357,6 +358,10 @@ const supabaseRepo: Repo = {
     return toStars(check(await getSupabase().rpc("reset_stars")));
   },
 
+  async markStarted(key) {
+    return toStars(check(await getSupabase().rpc("mark_started", { p_key: key })));
+  },
+
   async listUsers() {
     return check(await getSupabase().from("profiles").select("*").order("created_at", { ascending: false })) as Profile[];
   },
@@ -457,6 +462,7 @@ const demoRepo: Repo = {
   syncStars: (earned, legacy) => demoStarsRepo.syncStars(earned, legacy),
   setStarGoal: (target, reward) => demoStarsRepo.setStarGoal(target, reward),
   resetStars: () => demoStarsRepo.resetStars(),
+  markStarted: (key) => demoStarsRepo.markStarted(key),
   mode: "demo",
   async getProfile() {
     return demoMe(demoLoad());
@@ -634,6 +640,7 @@ function toStars(row: unknown): StarProgress {
   const r = (row ?? {}) as Partial<StarProgress>;
   return {
     earned: r.earned && typeof r.earned === "object" ? r.earned : {},
+    started: r.started && typeof r.started === "object" ? r.started : {},
     stars: r.stars ?? 0,
     completed: r.completed ?? 0,
     goal_target: r.goal_target ?? null,
@@ -668,7 +675,12 @@ function demoStarsMerge(earned: Record<string, number>, legacy: number): DemoSta
   }
   return { ...cur, earned: merged };
 }
-const demoStarsRepo: Pick<Repo, "syncStars" | "setStarGoal" | "resetStars"> = {
+const demoStarsRepo: Pick<Repo, "syncStars" | "setStarGoal" | "resetStars" | "markStarted"> = {
+  async markStarted(key) {
+    const cur = demoStarsMerge({}, 0);
+    if (cur.started[key] || cur.earned[key]) return demoStarsSave(cur);
+    return demoStarsSave({ ...cur, started: { ...cur.started, [key]: Date.now() } });
+  },
   async syncStars(earned, legacy = 0) {
     return demoStarsSave(demoStarsMerge(earned, legacy));
   },
@@ -680,7 +692,7 @@ const demoStarsRepo: Pick<Repo, "syncStars" | "setStarGoal" | "resetStars"> = {
   },
   async resetStars() {
     const cur = demoStarsMerge({}, 0);
-    return demoStarsSave({ ...cur, earned: {}, bonus: 0, goal_base: 0 });
+    return demoStarsSave({ ...cur, earned: {}, started: {}, bonus: 0, goal_base: 0 });
   },
 };
 

@@ -12,7 +12,7 @@ import type { StarProgress } from "./types";
  * dan kegiatan yang selesai saat offline tetap terkirim nanti (antrean `pending`).
  */
 
-const EMPTY: StarProgress = { earned: {}, stars: 0, completed: 0, goal_target: null, goal_reward: null, goal_base: 0 };
+const EMPTY: StarProgress = { earned: {}, started: {}, stars: 0, completed: 0, goal_target: null, goal_reward: null, goal_base: 0 };
 
 let uid: string | null = null;
 let state: StarProgress = EMPTY;
@@ -32,6 +32,15 @@ function persist() {
 
 function set(next: StarProgress) {
   state = next;
+  persist();
+  listeners.forEach((l) => l());
+}
+
+/** Hasil dari server: pertahankan catatan "mulai" lokal yang belum sempat terkirim */
+function setFromServer(next: StarProgress) {
+  const started = { ...state.started, ...next.started };
+  for (const k of Object.keys(next.earned)) delete started[k];
+  state = { ...next, started };
   persist();
   listeners.forEach((l) => l());
 }
@@ -70,7 +79,7 @@ function switchUser(id: string | null) {
     .then((r) => {
       if (uid !== id) return;
       for (const [k, v] of Object.entries(sent)) if (pending[k] === v) delete pending[k];
-      set(r);
+      setFromServer(r);
     })
     .catch(() => legacy.restore());
 }
@@ -101,13 +110,36 @@ export function awardStars(key: string, n: number) {
         pending = { ...pending };
         delete pending[key];
       }
-      set(r);
+      setFromServer(r);
     })
     .catch(() => undefined);
 }
 
 async function setGoal(target: number | null, reward: string) {
-  set(await repo.setStarGoal(target, reward));
+  setFromServer(await repo.setStarGoal(target, reward));
+}
+
+/**
+ * Tandai kegiatan sudah dimainkan (status "Dikerjakan"). Dipanggil setelah
+ * anak bermain beberapa detik; kegiatan yang sudah selesai tidak diubah.
+ */
+export function markStarted(key: string) {
+  if (!uid || state.started[key] || state.earned[key]) return;
+  set({ ...state, started: { ...state.started, [key]: Date.now() } });
+  const id = uid;
+  repo
+    .markStarted(key)
+    .then((r) => uid === id && setFromServer(r))
+    .catch(() => undefined);
+}
+
+export type CardStatus = { kind: "done"; stars: number } | { kind: "doing"; since: number } | { kind: "new" } | null;
+
+/** Status kartu untuk akun ini: Selesai > Dikerjakan > Baru (Baru bertahan 7 hari sampai ada progres) */
+export function cardStatus(s: Pick<StarProgress, "earned" | "started">, id: string, fresh: boolean): CardStatus {
+  if (s.earned[id]) return { kind: "done", stars: s.earned[id] };
+  if (s.started[id]) return { kind: "doing", since: s.started[id] };
+  return fresh ? { kind: "new" } : null;
 }
 
 async function reset() {

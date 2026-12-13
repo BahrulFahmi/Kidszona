@@ -7,6 +7,7 @@ import { startVisit } from "@/lib/activity-log";
 import { useCatalog } from "@/lib/catalog";
 import { useLeaveGuard } from "@/lib/confirm";
 import { repo } from "@/lib/repo";
+import { markStarted } from "@/lib/stars";
 import type { Activity, ColoringConfig, DrawingConfig, FlashcardConfig, MemoryConfig, PuzzleConfig, StoryConfig, WritingConfig } from "@/lib/types";
 import { Flashcards } from "./games/flashcards";
 import { StoryBook } from "./games/story";
@@ -40,6 +41,21 @@ export function ActivityPlayer() {
     if (!loadedActivity || !loadedEngine) return;
     return startVisit({ id: loadedActivity.id, title: loadedActivity.title, engine: loadedEngine });
   }, [loadedActivity, loadedEngine]);
+  // Setelah 5 detik bermain (layar terlihat), status kartu jadi "Dikerjakan"
+  useEffect(() => {
+    if (!loadedActivity) return;
+    const key = loadedActivity.id;
+    let seen = 0;
+    const t = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      seen += 1;
+      if (seen >= 5) {
+        markStarted(key);
+        clearInterval(t);
+      }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [loadedActivity]);
 
   const loading = !!id && (state.id !== id || state.status === "loading" || catStatus === "loading");
   if (loading) {

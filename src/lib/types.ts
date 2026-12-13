@@ -163,6 +163,8 @@ export function isPremiumProfile(p: Profile | null, now = Date.now()): boolean {
 export interface StarProgress {
   /** Bintang terbaik per kegiatan, kunci = id kegiatan */
   earned: Record<string, number>;
+  /** Kegiatan yang sudah dimainkan (belum tentu selesai): id → waktu mulai (ms) */
+  started: Record<string, number>;
   stars: number;
   completed: number;
   /** Target hadiah dari orang tua: butuh goal_target bintang sejak goal_base */

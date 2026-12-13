@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Lock, Play } from "lucide-react";
+import { Check, Lock, Pencil, Play } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { isNew, useCatalog } from "@/lib/catalog";
 import { play } from "@/lib/sound";
+import { cardStatus, useStars, type CardStatus } from "@/lib/stars";
 import { isLockedCard, isPremiumProfile, type ActivityCard } from "@/lib/types";
 import { CategoryIcon } from "./category-icon";
 import { Badge, Thumb } from "./ui";
@@ -16,6 +17,7 @@ export function ContentGrid({ cards, empty = "Belum ada konten di sini." }: { ca
   const { categories, now } = useCatalog();
   const { profile } = useAuth();
   const premium = isPremiumProfile(profile);
+  const progress = useStars();
 
   if (cards.length === 0) {
     return <div className="chunk-soft rounded-[24px] p-10 text-center font-display text-lg text-muted">{empty}</div>;
@@ -27,6 +29,7 @@ export function ContentGrid({ cards, empty = "Belum ada konten di sini." }: { ca
         const cat = categories.find((c) => c.slug === card.category);
         const color = cat?.color ?? "#3A86FF";
         const locked = isLockedCard(card, premium);
+        const status = cardStatus(progress, card.id, isNew(card.publish_at, now));
         return (
           <li key={card.id}>
             <Link
@@ -49,7 +52,7 @@ export function ContentGrid({ cards, empty = "Belum ada konten di sini." }: { ca
                   className={`absolute inset-0 h-full w-full p-4 text-5xl drop-shadow-[0_6px_8px_rgba(29,53,87,.15)] transition-transform duration-300 group-hover:scale-[1.06] ${locked ? "opacity-55 grayscale-[30%]" : ""}`}
                 />
                 <div className="absolute left-2 top-2 flex gap-1">
-                  {isNew(card.publish_at, now) && <Badge tone="new" className="shadow-sm">Baru</Badge>}
+                  <StatusBadge status={status} />
                   {card.archived && (
                     <Badge tone="premium" className="shadow-sm">
                       Arsip
@@ -92,5 +95,30 @@ export function GridSkeleton({ n = 10 }: { n?: number }) {
         <li key={i} className="aspect-square animate-pulse rounded-[24px] bg-white/70" />
       ))}
     </ul>
+  );
+}
+
+/** Badge status per akun: Baru → Dikerjakan → Selesai */
+export function StatusBadge({ status }: { status: CardStatus }) {
+  if (!status) return null;
+  if (status.kind === "new")
+    return (
+      <Badge tone="new" className="shadow-sm">
+        Baru
+      </Badge>
+    );
+  if (status.kind === "doing")
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-buttercup px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-navy shadow-sm">
+        <Pencil size={11} strokeWidth={3} /> Dikerjakan
+      </span>
+    );
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-mint px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white shadow-sm" title={`Selesai · ${status.stars} bintang`}>
+      <Check size={12} strokeWidth={3.5} /> Selesai
+      <span aria-label={`${status.stars} bintang`} className="tracking-tighter text-buttercup">
+        {"★".repeat(status.stars)}
+      </span>
+    </span>
   );
 }

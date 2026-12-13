@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowRight, Crown } from "lucide-react";
+import { ArrowRight, Crown, Pencil } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { isNew, useCatalog } from "@/lib/catalog";
 import { useDrafts } from "@/lib/drafts";
 import { engineArt } from "@/lib/kid-ui";
 import { ageMatches, useSettings } from "@/lib/settings";
 import { play } from "@/lib/sound";
-import { isPremiumProfile, type CategoryRow } from "@/lib/types";
+import { useStars } from "@/lib/stars";
+import { isLockedCard, isPremiumProfile, type ActivityCard, type CategoryRow } from "@/lib/types";
 import { ContentGrid, GridSkeleton } from "./content-grid";
-import { DraftCard } from "./karya";
+import { DraftCard, timeAgo } from "./karya";
+import { Thumb } from "./ui";
 import { EngineIcon } from "./engine-icon";
 import { StarStrip } from "./star-strip";
 
@@ -26,25 +28,34 @@ export function KidHome() {
   const fresh = visible.filter((c) => isNew(c.publish_at, now));
   const pending = drafts.filter((d) => !d.finished);
   const premium = isPremiumProfile(profile);
+  const progress = useStars();
+  // Lanjutkan: karya tersimpan + kegiatan yang sudah dimainkan tapi belum selesai (terbaru dulu)
+  const draftIds = new Set(pending.map((d) => d.activityId));
+  const resume = [
+    ...pending.map((d) => ({ key: d.key, at: d.updatedAt, draft: d, card: null as ActivityCard | null })),
+    ...visible
+      .filter((c) => progress.started[c.id] && !progress.earned[c.id] && !draftIds.has(c.id) && !isLockedCard(c, premium))
+      .map((c) => ({ key: c.id, at: progress.started[c.id], draft: null, card: c })),
+  ].sort((a, b) => b.at - a.at);
   const heroHref = weekly[0] ? `/dunia/main?id=${encodeURIComponent(weekly[0].id)}` : categories[0] ? `/dunia/kategori?k=${encodeURIComponent(categories[0].slug)}` : "/dunia";
   const heroNew = current && isNew(current.publish_at, now);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8 px-3 py-5 sm:px-5">
       {/* ───── Lanjutkan karya: paling atas, geser ke samping ───── */}
-      {pending.length > 0 && (
+      {resume.length > 0 && (
         <section>
-          <SectionHead title="Lanjutkan karyamu" emoji="🖍️" href="/dunia/karyaku" link="Galeri" />
+          <SectionHead title="Lanjutkan yang belum selesai" emoji="🖍️" href={pending.length ? "/dunia/karyaku" : undefined} link={pending.length ? "Galeri" : undefined} />
           <div className="-mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-            {pending.slice(0, 6).map((d, i) => (
+            {resume.slice(0, 6).map((r, i) => (
               <motion.div
-                key={d.key}
+                key={r.key}
                 className={`w-[44%] shrink-0 snap-start sm:w-auto ${i >= 4 ? "sm:hidden" : ""} ${i === 3 ? "sm:hidden lg:block" : ""}`}
                 initial={{ opacity: 0, x: 24 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.06, type: "spring", stiffness: 260, damping: 24 }}
               >
-                <DraftCard draft={d} />
+                {r.draft ? <DraftCard draft={r.draft} /> : r.card && <StartedCard card={r.card} at={r.at} />}
               </motion.div>
             ))}
           </div>
@@ -205,6 +216,26 @@ function SectionHead({ title, emoji, href, link }: { title: string; emoji?: stri
           {link} <ArrowRight size={16} />
         </Link>
       )}
+    </div>
+  );
+}
+
+/** Kegiatan yang sudah dimulai tapi belum selesai (tanpa karya tersimpan) */
+function StartedCard({ card, at }: { card: ActivityCard; at: number }) {
+  return (
+    <div className="chunk card-lift group relative overflow-hidden rounded-3xl p-1.5">
+      <Link href={`/dunia/main?id=${encodeURIComponent(card.id)}`} onClick={() => play("pop")} className="block">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-mist">
+          <Thumb src={card.thumbnail_url} alt="" className="absolute inset-0 h-full w-full p-3 text-5xl transition-transform duration-300 group-hover:scale-105" />
+          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-buttercup px-2 py-0.5 text-[10px] font-extrabold uppercase text-navy shadow-sm">
+            <Pencil size={11} /> Dikerjakan
+          </span>
+        </div>
+        <div className="px-2 pb-1 pt-2">
+          <p className="truncate text-sm font-extrabold">{card.title}</p>
+          <p className="text-[11px] font-bold text-muted">Dimulai {timeAgo(at)}</p>
+        </div>
+      </Link>
     </div>
   );
 }
